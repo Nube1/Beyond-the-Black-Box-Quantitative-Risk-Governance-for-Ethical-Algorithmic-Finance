@@ -1,0 +1,11 @@
+numpy
+pandas
+scipy
+scikit-learn
+xgboost
+shap
+fairlearn
+matplotlib
+seaborn
+xlrd
+openpyxl

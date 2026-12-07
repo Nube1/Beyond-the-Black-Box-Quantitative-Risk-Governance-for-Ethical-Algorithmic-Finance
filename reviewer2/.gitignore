@@ -1,0 +1,4 @@
+__pycache__/
+*.xls
+*.xlsx
+.ipynb_checkpoints/

@@ -1,0 +1,185 @@
+
+##### CELL 2
+✅ All packages loaded.
+
+##### CELL 3
+Dataset shape: (10000, 16)
+Overall default rate: 18.01%
+Default rate | male:   16.61%
+Default rate | female: 19.54%
+
+Note: gender does not enter the default equation directly. The observed gap of +2.9 points
+arises because utility_payment_reg is drawn around digital_density, which is lower for women.
+   gender  rural  age  ... care_txn_count  net_monthly_balance  default
+0       1      0   60  ...            8.0            49.460462        0
+1       0      0   52  ...            1.0           285.335277        0
+2       1      1   27  ...            4.0           264.958598        0
+3       1      1   64  ...            9.0           197.566763        0
+4       0      1   64  ...            1.0           481.466801        0
+
+[5 rows x 16 columns]
+
+##### CELL 5
+   saved Figure_12.1a.png (1455x1091 px)
+   saved Figure_12.1b.png (1455x1153 px)
+   saved Figure_12.1c.png (1499x1153 px)
+
+📌 Stage-1 gap: mean digital density male=0.618, female=0.367
+   Relative deficit: 40.7% (the generator comment targets ~30%)
+
+##### CELL 6
+═══════════════════════════════════════════════════════
+       STAGE-2 DISCRIMINATION RESULTS (Biased Model)
+═══════════════════════════════════════════════════════
+  Loan rejection rate — Male:   1.2%
+  Loan rejection rate — Female: 2.8%
+  Female underfunding penalty:  +136.1%
+  AUC (discriminative power):   0.590
+═══════════════════════════════════════════════════════
+
+📌 Literature reference point: ~37% underfunding penalty (Dzreke & Dzreke, 2025)
+   Simulated relative rejection penalty: 136.1% (different measure; direction matches)
+
+##### CELL 7
+   saved Figure_12.2a.png (1917x1344 px)
+   saved Figure_12.2b.png (1949x1252 px)
+False Positive Rate (wrong rejection): Male=0.9%, Female=2.4%
+→ Women are wrongly rejected 172.4% more often despite EQUAL actual default rates
+
+##### CELL 9
+Training 50 identical XGBoost models varying only random seed...
+  [10/50] done
+  [20/50] done
+  [30/50] done
+  [40/50] done
+  [50/50] done
+
+✅ SHAP array shape: (50, 300, 13)  (models × applicants × features)
+
+##### CELL 10
+Feature-level SHAP instability, Eq. 6.5 (median across applicants), sorted by importance:
+ rank              feature mean_shap    cv
+    1                rural    0.2747  8.9%
+    2  net_monthly_balance    0.1547 37.6%
+    3  utility_payment_reg    0.1523 42.8%
+    4    contact_list_size    0.1058 51.5%
+    5      digital_density    0.0999 47.9%
+    6                  age    0.0991 36.8%
+    7       care_txn_count    0.0967 31.5%
+    8        app_downloads    0.0809 32.2%
+    9  remittance_received    0.0773 68.8%
+   10    mobile_money_recv    0.0696 76.2%
+   11   incoming_call_freq    0.0668 44.4%
+   12 market_day_txn_count    0.0650 35.9%
+   13     outgoing_sms_vol    0.0604 63.6%
+
+##### CELL 11
+
+📌 12/13 features exceed the 25% ERI-2 threshold
+   Top-ranked feature CV:              8.9%
+   Ranks 2-3 CV:                       37.6%, 42.8%
+   Ranks 5-13 CV: median 44.4%, range 31.5% to 76.2%
+   → H3 SUPPORTED (median mid-rank CV vs 25% threshold)
+
+##### CELL 13
+                                    0
+Model               Baseline (Biased)
+AUC                          0.589662
+DPD                          0.016309
+EOD                          0.019528
+Rejection Rate (M)            0.01198
+Rejection Rate (F)           0.028289
+Rejection Gap                0.016309
+FPR (M)                      0.010534
+FPR (F)                      0.030062
+FPR Gap                      0.019528
+
+##### CELL 14
+Fitting Equalized Odds constrained model...
+Done.
+
+##### CELL 15
+                      AUC     DPD     EOD  Rejection Rate (M)  Rejection Rate (F)  Rejection Gap  FPR Gap
+Model                                                                                                    
+Baseline (Biased)  0.5897  0.0163  0.0195              0.0120              0.0283         0.0163   0.0195
+Equalized Odds     0.5000  0.0002  0.0078              0.0038              0.0035        -0.0002   0.0014
+QRGF-Aligned       0.5888  0.0032  0.0040              0.0145              0.0177         0.0032   0.0040
+
+##### CELL 16
+   saved Figure_12.3a.png (1479x1273 px)
+   saved Figure_12.3b.png (1500x1344 px)
+   saved Figure_12.3c.png (1479x1282 px)
+
+📌 PORTABILITY TRAP FINDING:
+   Baseline:  rejection gap +1.63%, overall rejection 2.0%, AUC 0.590
+   EO:        rejection gap -0.02%, overall rejection 0.4%, AUC 0.500
+   QRGF:      rejection gap +0.32%, overall rejection 1.6%, AUC 0.589
+   QRGF reduces the gap by 80.5% with AUC change -0.001
+   → H4 SUPPORTED: EO closes the gap at a cost in AUC of 0.090
+
+##### CELL 18
+   saved Figure_12.5a.png (2208x1343 px)
+   saved Figure_12.5b.png (1958x1332 px)
+
+📌 MANIPULATION-PROOF HYPOTHESIS:
+   Full model AUC (all tiers):    0.562
+   Tier A+B only (manip-proof):   0.562  (delta=-0.001)
+   Tier C only (gameable):        0.514
+   → Tier-A+B achieves 99.9% of full-model performance
+   → H5 SUPPORTED: Tier A+B within 0.01 AUC of the full model
+
+##### CELL 20
+ERI time series generated.
+    period  ERI-1 (Rej Gap)  ...  Female Rejection  Drift Active
+35      35         0.033854  ...          0.058394          True
+36      36         0.027064  ...          0.038760          True
+37      37         0.037037  ...          0.037037          True
+38      38         0.013217  ...          0.037313          True
+39      39         0.014957  ...          0.027778          True
+
+[5 rows x 7 columns]
+
+##### CELL 21
+   saved Figure_12.6a.png (4153x1218 px)
+   saved Figure_12.6b.png (4151x1061 px)
+   saved Figure_12.6c.png (4130x1061 px)
+ERI-1 (Rej Gap): first breach at period 12
+ERI-4 (Density Corr): first breach at period 0
+ERI-3 (Ling Dev): first breach at period none
+
+##### CELL 23
+ERI-2 (mean CV, top-10 features): baseline 43.4%, QRGF 37.2%
+═══════════════════════════════════════════════════════════════════════════
+                    QRGF COMPLIANCE AUDIT REPORT
+═══════════════════════════════════════════════════════════════════════════
+Model                   Baseline (Biased) Equalized Odds (EO) QRGF-Aligned
+P1: Traceability                   ❌ FAIL              ❌ FAIL       ✅ PASS
+P1: SHAP CV < 25%                  ❌ FAIL              ❌ FAIL       ❌ FAIL
+P2: Rejection Gap < 5pp            ✅ PASS              ✅ PASS       ✅ PASS
+P2: Care Annotation                ❌ FAIL              ❌ FAIL       ✅ PASS
+P3: Tier-C ≤ 15% weight            ❌ FAIL              ❌ FAIL       ✅ PASS
+P4: ERI-1 within limit             ✅ PASS              ✅ PASS       ✅ PASS
+P5: Federated/DP                   ❌ FAIL              ❌ FAIL       ✅ PASS
+OVERALL SCORE                         2/7                 2/7          6/7
+AUC                                 0.590               0.500        0.589
+═══════════════════════════════════════════════════════════════════════════
+
+##### CELL 24
+   saved Figure_12.7a.png (1962x1644 px)
+   saved Figure_12.7b.png (2204x1482 px)
+
+##### CELL 26
+
+##### CELL 27
+ #                                                            Hypothesis  Supported
+H1                  Digital sparsity is correlated with gender (Stage-1)       True
+H2                  Models penalize sparsity: higher rejection for women       True
+H3 Mid-ranked SHAP attributions unstable across seeds (Eq. 6.5 CV > 25%)       True
+H4               EO closes the rejection gap only at a large cost in AUC       True
+H5                      Tier A+B model within 0.01 AUC of the full model       True
+H6                         ERIs detect drift and trigger the kill-switch       True
+H7                      QRGF model passes more audit checks at equal AUC       True
+
+Note: the synthetic data illustrate the mechanisms; they do not estimate effect sizes in any real market.
+
+STDERR
