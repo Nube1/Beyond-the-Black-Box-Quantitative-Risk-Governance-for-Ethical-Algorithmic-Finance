@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "Please cite this research software and identify the commit used for your analysis."
+title: "Beyond the Black Box: Quantitative Risk Governance for Ethical Algorithmic Finance"
+type: software
+authors:
+  - family-names: Mahomane
+    given-names: Ronald
+  - family-names: Mahlangu
+    given-names: Johnny
+repository-code: "https://github.com/Nube1/Beyond-the-Black-Box-Quantitative-Risk-Governance-for-Ethical-Algorithmic-Finance"
+keywords:
+  - credit scoring
+  - algorithmic fairness
+  - model risk governance
