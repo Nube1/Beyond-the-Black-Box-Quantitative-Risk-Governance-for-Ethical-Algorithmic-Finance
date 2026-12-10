@@ -110,7 +110,9 @@ def eri_sim(df, weeks=40, batch=600, drift_week=25, thin_share=0.5, reps=500, se
         for t in range(x.shape[1]):
             s[:, t] = np.maximum(0, (s[:, t - 1] if t else 0) + (x[:, t] - mu0) - k)
         return s
-    # h chosen so that, with no drift, about 1 run in 2.5 (40 weeks / ARL 100) raises a false alarm
+    # h calibrated on the 40-week horizon: chosen so that, with no drift, a share 1 - exp(-40/100) = 33% of
+    # 40-week deployments raise a false alarm. This fixes the alarm probability within 40 weeks; the in-control
+    # run length is estimated separately below (run_lengths).
     cb = cusum(base); hs = np.linspace(0.5 * sd0, 15 * sd0, 300)
     fa = np.array([(cb >= h).any(1).mean() for h in hs])
     target = 1 - np.exp(-weeks / 100)
@@ -122,13 +124,56 @@ def eri_sim(df, weeks=40, batch=600, drift_week=25, thin_share=0.5, reps=500, se
     fixed_post = (drift[:, drift_week:] >= 5).any(1).mean()
     cus_pre = (cd[:, :drift_week] >= h).any(1).mean()
     det = first(cd[:, drift_week:], h)
+    # Deployments still under surveillance when the change begins (no CUSUM alarm in weeks 0..drift_week-1),
+    # and, among them, the first alarm after the change within the remaining weeks. Delay counts the first
+    # drift week as week 1.
+    surv = cd[:, :drift_week].max(1) < h
+    det_s = first(cd[surv, drift_week:], h)
+    # Independent check of the in-control run length: weekly gaps with the same distribution as the resampled
+    # batches (binomial counts of rejections among nw women and batch-nw men), CUSUM with the same k and h,
+    # time to first alarm over a long horizon. Rejection decisions are 0/1, so this is exact in distribution.
+    pW, pM = r[W].mean(), r[M].mean()
+    rl = run_lengths(rng, batch, pw, pW, pM, mu0, k, h)
     res = dict(batch=batch, weeks=weeks, drift_week=drift_week, thin_share=thin_share, reps=reps,
                in_control_mean_gap_pp=float(mu0), in_control_sd_pp=float(sd0), cusum_k=float(k), cusum_h=float(h),
+               calibration_target_alarm_within_weeks=float(target),
+               calibration_achieved_alarm_within_weeks=float((cb >= h).any(1).mean()),
                gap_after_drift_pp=float(drift[:, drift_week:].mean()),
                fixed5_false_alarm_any_no_drift=float(fixed_fa_base), fixed5_alarm_before_drift=float(fixed_pre),
                fixed5_alarm_after_drift=float(fixed_post), cusum_false_alarm_before_drift=float(cus_pre),
-               cusum_detect_share=float(np.isfinite(det).mean()), cusum_median_delay_weeks=float(np.nanmedian(det)))
+               cusum_detect_share=float(np.isfinite(det).mean()), cusum_median_delay_weeks=float(np.nanmedian(det)),
+               cusum_under_surveillance_at_change=int(surv.sum()),
+               cusum_first_alarm_after_change=int(np.isfinite(det_s).sum()),
+               cusum_first_alarm_share=float(np.isfinite(det_s).mean()),
+               cusum_first_alarm_median_delay_weeks=float(np.nanmedian(det_s + 1)),
+               cusum_delay_horizon_weeks=int(weeks - drift_week),
+               incontrol_runs=int(rl["runs"]), incontrol_horizon_weeks=int(rl["horizon"]),
+               incontrol_censored=int(rl["censored"]),
+               incontrol_mean_run_length_weeks=float(rl["mean"]), incontrol_median_run_length_weeks=float(rl["median"]),
+               incontrol_run_length_ci=[float(rl["lo"]), float(rl["hi"])],
+               incontrol_alarm_within_weeks=float(rl["within"]))
     return res, base, drift, cd, h
+
+
+def run_lengths(rng, batch, pw, pW, pM, mu0, k, h, runs=20000, horizon=3000, chunk=500):
+    """Time to first in-control CUSUM alarm, simulated directly over a long horizon."""
+    first = np.full(runs, np.inf); s = np.zeros(runs); alive = np.ones(runs, bool)
+    t = 0
+    while t < horizon and alive.any():
+        n = min(chunk, horizon - t)
+        nw = rng.binomial(batch, pw, size=(runs, n)); nm = batch - nw
+        gw = rng.binomial(nw, pW) / np.maximum(nw, 1); gm = rng.binomial(nm, pM) / np.maximum(nm, 1)
+        x = 100 * (gw - gm) - mu0 - k
+        for j in range(n):
+            s = np.maximum(0, s + x[:, j])
+            hit = alive & (s >= h)
+            first[hit] = t + j + 1; alive &= ~hit
+        t += n
+    fin = np.isfinite(first)
+    rlv = np.where(fin, first, horizon)
+    boot = [rng.choice(rlv, runs).mean() for _ in range(200)]
+    return dict(runs=runs, horizon=horizon, censored=int((~fin).sum()), mean=rlv.mean(), median=np.median(rlv),
+                lo=np.percentile(boot, 2.5), hi=np.percentile(boot, 97.5), within=float((rlv <= 40).mean()))
 
 
 def fig3():
@@ -140,7 +185,19 @@ def fig3():
          "EriFixedFA": f"{100 * res['fixed5_false_alarm_any_no_drift']:.0f}",
          "EriFixedPost": f"{100 * res['fixed5_alarm_after_drift']:.0f}",
          "EriCusumFA": f"{100 * res['cusum_false_alarm_before_drift']:.0f}",
-         "EriCusumDet": f"{100 * res['cusum_detect_share']:.0f}", "EriDelay": f"{res['cusum_median_delay_weeks']:.0f}"}
+         "EriCusumDet": f"{100 * res['cusum_detect_share']:.0f}", "EriDelay": f"{res['cusum_median_delay_weeks']:.0f}",
+         "EriCalib": f"{100 * res['calibration_target_alarm_within_weeks']:.0f}",
+         "EriCalibAch": f"{100 * res['calibration_achieved_alarm_within_weeks']:.1f}",
+         "EriSurv": str(res["cusum_under_surveillance_at_change"]),
+         "EriFirst": str(res["cusum_first_alarm_after_change"]),
+         "EriFirstShare": f"{100 * res['cusum_first_alarm_share']:.1f}",
+         "EriFirstDelay": f"{res['cusum_first_alarm_median_delay_weeks']:.0f}",
+         "EriHorizon": str(res["cusum_delay_horizon_weeks"]),
+         "EriRLRuns": f"{res['incontrol_runs']:,}".replace(",", "{,}"),
+         "EriRLMean": f"{res['incontrol_mean_run_length_weeks']:.0f}",
+         "EriRLLo": f"{res['incontrol_run_length_ci'][0]:.0f}", "EriRLHi": f"{res['incontrol_run_length_ci'][1]:.0f}",
+         "EriRLMed": f"{res['incontrol_median_run_length_weeks']:.0f}",
+         "EriRLWithin": f"{100 * res['incontrol_alarm_within_weeks']:.1f}"}
     open(os.path.join(ROOT, "paper", "eri_results.tex"), "w").write(
         "% Written by code/make_figures.py\n" + "".join(f"\\renewcommand{{\\{k}}}{{{v}}}\n" for k, v in m.items())
         + "\\renewcommand{\\EriComputed}{1}\n")
@@ -148,8 +205,8 @@ def fig3():
     # 1. Applicants: 49,935 Brazilian card applicants with the sex-blind model's out-of-fold decisions (26% rejected).
     # 2. Each simulated week resamples 600 applicants; from week 25 half of each batch's women are drawn from women with at most two records.
     # 3. ERI-1 is the women-minus-men rejection gap per week; 500 simulated deployments with and without drift.
-    # 4. Panel a: one deployment with drift (the first with no CUSUM alarm before it), fixed 5-point threshold; panel b: one-sided CUSUM of the same series, decision interval h set for an average run length of 100 weeks without drift.
-    # 5. Panel c: share of deployments with an alarm before and after the drift for each rule.
+    # 4. Panel a: one deployment with drift (the first with no CUSUM alarm before it), fixed 5-point threshold; panel b: one-sided CUSUM of the same series, decision interval h calibrated so that 33% of 40-week deployments without drift raise a false alarm.
+    # 5. Panel c: share of deployments with an alarm before the drift (all 500) and, for the CUSUM, the share of deployments still under surveillance at the drift whose first alarm came after it (fixed threshold: any alarm after the drift).
     fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.4), gridspec_kw=dict(wspace=0.6, width_ratios=[1.2, 1.2, 1]))
     t = np.arange(res["weeks"]); dw = res["drift_week"]
     ok = [j for j in range(len(cd)) if cd[j, :dw].max() < h and cd[j, dw:].max() >= h]
@@ -168,14 +225,16 @@ def fig3():
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22))
     ax.set_xlabel("Week"); ax.set_ylabel("CUSUM statistic (pp)"); ax.set_title("CUSUM flags the drift")
     ax = axs[2]
-    labs = ["Before drift", "After drift"]
+    labs = ["Before drift", "After drift*"]
     fx = [res["fixed5_alarm_before_drift"], res["fixed5_alarm_after_drift"]]
-    cu = [res["cusum_false_alarm_before_drift"], res["cusum_detect_share"]]
+    cu = [res["cusum_false_alarm_before_drift"], res["cusum_first_alarm_share"]]
     x = np.arange(2)
     ax.bar(x - 0.18, 100 * np.array(fx), 0.36, color="#e0a3a3", label="Fixed 5 pp")
     ax.bar(x + 0.18, 100 * np.array(cu), 0.36, color="#1f5fa8", label="CUSUM")
     ax.set_xticks(x); ax.set_xticklabels(labs); ax.set_ylabel("Deployments with an alarm (%)")
-    ax.set_title("Alarms in 500 runs"); ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.set_ylim(0, 105)
+    ax.set_title("Alarms in 500 runs")
+    ax.text(0, -0.42, "*CUSUM: first alarm, among runs\nwith no alarm before the drift", transform=ax.transAxes, fontsize=6, va="top", color="0.35")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.set_ylim(0, 105)
     for a, s in zip(axs, "abc"):
         letter(a, s)
     fig.savefig(os.path.join(OUT, "fig3_eri_dashboard.png")); plt.close(fig)

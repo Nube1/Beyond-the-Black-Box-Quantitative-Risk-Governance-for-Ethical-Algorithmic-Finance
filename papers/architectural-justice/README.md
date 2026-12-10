@@ -4,7 +4,7 @@ Replication materials for *Architectural Justice: A Design-First Framework for E
 
 ## Model definitions
 
-Let $G=g$ denote group membership, $\pi_t\in[0,1]$ the stock of decision-relevant information, and $A_t$ the indicator of credit access. With information floor $b$, depreciation $0<\rho<1$, information gain $\alpha>0$ and a fresh mean-zero shock, the update is
+Let $G=g$ denote group membership, $\pi_t\in[0,1]$ the stock of decision-relevant information, and $A_t$ the indicator of credit access. With a baseline information level $b$ (a mean-reversion level, not a guaranteed minimum), depreciation $0<\rho<1$, information gain $\alpha>0$ and a fresh mean-zero shock, the update is
 
 $$\pi_{t+1}=\min(1,\max(0,(1-\rho)\pi_t+\rho b+\alpha A_t+\epsilon_{t+1})).$$
 
@@ -19,6 +19,7 @@ The reported rejection gap is the protected group's simulated rejection rate min
 | Model simulations and numerical checks | [Dynamics](code/fig_dynamics.py), [threshold and boundary experiments](code/theory_checks.py) |
 | Shared cross-validation and decision rules | [Audit engine](code/audit_core.py) |
 | Brazilian record-masking experiment | [Overlap and transitions](code/mask_support.py), [aggregate results](results/mask_support.json) |
+| Equalized Odds before and after seed voting | [Seed-level comparison](code/eo_seeds.py), [aggregate results](results/eo_seeds.json) |
 | Four-dataset comparisons and sensitivity analyses | [Analysis scripts](code/), [aggregate outputs](results/) |
 | Five research figures | [Figures](paper/figures/paper1/) |
 

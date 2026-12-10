@@ -1,7 +1,8 @@
 """Check the manuscript's statements about results against the saved result files.
 
 Each check pairs a statement in the paper with the condition in results/ that it rests on.
-This public check uses aggregate outputs.
+It also checks that every result macro used in paper/main.tex is defined by some
+paper/*_results.tex file, so no value in the PDF is a placeholder.
 
 Writes results/claims_check.md and exits with status 1 if any check fails. A pass means the
 saved results agree with the wording; it says nothing beyond these data and settings.
@@ -9,6 +10,7 @@ saved results agree with the wording; it says nothing beyond these data and sett
     python code/verify_claims.py
 """
 import json
+import numpy as np
 import pathlib
 import re
 import sys
@@ -17,6 +19,23 @@ import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 R = ROOT / "results"
+LOCAL = (R / "brazil_oof.csv.gz").exists()   # applicant-level files exist only after a local rerun
+
+
+def EOS_CHECKS(c):
+    """Equalized Odds before and after seed voting (code/eo_seeds.py)."""
+    es = load("eo_seeds.json")
+    er = load("eo_rates.json")
+    c("Section 7, EO seed voting", "Voted rule rebuilt from the seed-level rules matches the audit's saved decisions",
+      all(es[k]["voted_matches_saved"] == 1.0 for k in es))
+    c("Section 7, EO seed voting", "Voted repayer-rate difference equals the error-rate table (to 0.1 point)",
+      all(abs(es[k]["voted"]["du"] - 100 * er[k]["eo"]["du"]["mean"]) < 0.1 for k in es))
+    c("Section 7, EO seed voting", "Germany: repayer-rate gap already present in every seed-level rule (> 5 points)",
+      es["german"]["per_seed"]["du"]["min"] > 5)
+    c("Section 7, EO seed voting", "Taiwan: voted defaulter-rate difference exceeds every seed-level one",
+      es["taiwan"]["voted"]["dt"] > es["taiwan"]["per_seed"]["dt"]["max"])
+    c("Section 7, EO seed voting", "Brazil and US: seed-level medians within half a point of the voted differences",
+      all(abs(es[k]["per_seed"][m]["median"] - es[k]["voted"][m]) < 0.5 for k in ("brazil", "usa") for m in ("dt", "du")))
 
 
 def load(name):
@@ -102,6 +121,12 @@ def main():
       eri["fixed5_false_alarm_any_no_drift"] == 1.0)
     c("Section 6, Figure 3", "CUSUM false alarms before drift below its detection share",
       eri["cusum_false_alarm_before_drift"] < eri["cusum_detect_share"])
+    c("Section 6, Figure 3", "h calibrated on 40 weeks: achieved in-control alarm share within 2 points of 1-exp(-40/100)",
+      abs(eri["calibration_achieved_alarm_within_weeks"] - (1 - np.exp(-0.4))) < 0.02)
+    c("Section 6, Figure 3", "Direct in-control run length: no censored runs and mean within 90-120 weeks (about 100)",
+      eri["incontrol_censored"] == 0 and 90 <= eri["incontrol_mean_run_length_weeks"] <= 120)
+    c("Section 6, Figure 3", "Detection counted among deployments under surveillance at the change (396 of 500, 268 first alarms)",
+      eri["cusum_under_surveillance_at_change"] == 396 and eri["cusum_first_alarm_after_change"] == 268)
     # Theory
     c("Theorem 2(a)", "Bounded shocks: no path escapes the trap", prf["T2_bounded_escape_frac"] == 0)
     for k, v in thy["checks"].items():
@@ -198,16 +223,59 @@ def main():
     c("Section 7, error-rate table", "Common budget: close in Brazil and Taiwan (< 2 points), not in Germany or US (> 2.5)",
       bmax("brazil") < 0.02 and bmax("taiwan") < 0.02 and bmax("german") > 0.025 and bmax("usa") > 0.025)
     ss = load("score_sensitivity.json")
-    c("Finding 3", "Withholding all records raises the score by more than 5 points and moves files to rejection",
-      ss["all"]["theta"]["lo"] > 5 and ss["all"]["flip"]["lo"] > 0)
+    c("Finding 3", "Home phone: score rises, accepted-to-rejected far exceeds rejected-to-accepted",
+      ss["homephone"]["theta"]["lo"] > 5 and ss["homephone"]["acc_to_rej"]["mean"] > 10 * ss["homephone"]["rej_to_acc"]["mean"])
+    c("Finding 3", "Home phone: over 90% of edits supported; supported-subset effect close to full",
+      ss["homephone"]["share_supported"] > 0.9 and near(ss["homephone"]["theta_supported"]["mean"], ss["homephone"]["theta"]["mean"], 0.5))
+    c("Finding 3", "All-record edit unsupported under the 30-file pattern criterion", ss["all"]["share_supported"] == 0)
+    if LOCAL:   # needs applicant-level out-of-fold files, which are not published
+        oofd = pd.read_csv(R / "brazil_oof.csv.gz", usecols=["d"])
+        c("Finding 3", "Exactly 20 customers hold no records", int((oofd["d"] == 0).sum()) == 20)
+    ms = load("mask_support.json")
+    c("Finding 3", "Finer overlap check: home phone 36,302 customers, 10.30 points; all-record 17,302 of 49,915",
+      ms["homephone_supported"]["n"] == 36302 and near(ms["homephone_supported"]["change"], 10.30, 0.01)
+      and ms["all_supported"]["n"] == 17302 and ms["all_all"]["n"] == 49915)
     c("Finding 3", "Home phone has the largest single-record effect; e-mail and bank under a quarter point",
       max((k for k in ss if k != "all"), key=lambda k: ss[k]["theta"]["mean"]) == "homephone"
       and abs(ss["email"]["theta"]["mean"]) < 0.25 and abs(ss["bank"]["theta"]["mean"]) < 0.25)
-    c("Finding 3", "Women and men: all-record effect within one point",
-      abs(ss["all"]["theta_women"]["mean"] - ss["all"]["theta_men"]["mean"]) < 1)
+    c("Finding 3", "Women and men: home-phone effect within one point",
+      abs(ss["homephone"]["theta_women"]["mean"] - ss["homephone"]["theta_men"]["mean"]) < 1)
+    c("Section 7, tolerance table", "Rule selects EO in Brazil and Taiwan, PP in Germany and US",
+      er["brazil"]["rule"] == er["taiwan"]["rule"] == "Equalized Odds" and er["german"]["rule"] == er["usa"]["rule"] == "Predictive Parity")
+    c("Section 7, tolerance table", "Brazil baseline fails EO; Taiwan inconclusive; US baseline passes PP with EO inconclusive; Germany PP inconclusive",
+      er["brazil"]["tolerance"]["base"]["eo"] == "fail" and er["taiwan"]["tolerance"]["base"]["eo"] == "inconclusive"
+      and er["usa"]["tolerance"]["base"]["pp"] == "pass" and er["usa"]["tolerance"]["base"]["eo"] == "inconclusive"
+      and er["german"]["tolerance"]["base"]["pp"] == "inconclusive")
+    c("Section 7, error-rate table", "Brazil: group cut-offs at budget have the same loss as a single cut-off (to 0.1 point)",
+      abs(er["brazil"]["budget"]["loss"]["median"] - er["brazil"]["budget"]["single_loss"]["median"]) < 0.001)
+    c("Section 4 example", "PPV example: 1% vs 2% base rates, t=1, u=1% gives about 50% and 67%",
+      near(0.01 / (0.01 + 0.99 * 0.01), 0.503, 0.001) and near(0.02 / (0.02 + 0.98 * 0.01), 0.671, 0.001))
     pc = load("paired_change.json")
     c("Finding 4", "Paired change in the Brazilian gap about 11.7 points, interval excludes 0",
       near(pc["change"]["mean"], 11.7, 0.1) and pos(pc["change"]))
+    if LOCAL:
+        seeds = pd.read_csv(R / "brazil_audit_seeds.csv"); oofb = pd.read_csv(R / "brazil_oof.csv.gz", usecols=["r_base"])
+        c("Section 7, Models", "Brazil per-seed rejection 25.8-26.1%, majority vote 26.6%",
+          seeds["rej_base"].min() >= 0.2575 and seeds["rej_base"].max() <= 0.2615 and near(oofb["r_base"].mean(), 0.266, 0.0005))
+    else:
+        c("Section 7, Models", "Brazil majority-vote rejection 26.6% (aggregate result)", near(br["rej_base"]["mean"], 0.266, 0.0005))
+    EOS_CHECKS(c)
+
+    if not (ROOT / "paper" / "main.tex").exists():
+        print("Manuscript not present: the check that every result macro is computed is skipped.")
+    else:
+     # Every result macro used in the manuscript is computed
+     tex = (ROOT / "paper" / "main.tex").read_text()
+     defined = set()
+     for f in (ROOT / "paper").glob("*_results.tex"):
+         defined |= set(re.findall(r"\\renewcommand\{\\([A-Za-z]+)\}", f.read_text()))
+     placeholders = set(re.findall(r"\\providecommand\{\\([A-Za-z]+)\}",
+                                   (ROOT / "paper" / "results_defaults.tex").read_text())) - {"pending"}
+     used = set(re.findall(r"\\([A-Za-z]+)", tex)) & placeholders
+     missing = sorted(used - defined)
+     c("Whole manuscript", f"All {len(used)} result macros used are computed" + (f" (missing: {missing})" if missing else ""),
+       not missing)
+
     lines = ["# Claims check", "", "Each row pairs a statement in the paper with the saved result it rests on.", "",
              "| Result | Where | Statement |", "|---|---|---|"]
     lines += [f"| {'pass' if ok else '**FAIL**'} | {w} | {t} |" for w, t, ok in C]

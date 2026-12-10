@@ -35,5 +35,6 @@ python code/mask_support.py --data-dir "$DATA"       # empirical overlap and dir
 python code/missing_split.py --data-dir $DATA         # zero-versus-missing ablation alone
 python code/repair_and_eo.py --data-dir $DATA         # repair bundle, missingness, Equalized Odds cost table
 python code/eo_rates.py                     # group error-rate differences; common-budget comparison
+python code/eo_seeds.py --data-dir $DATA     # Equalized Odds before and after seed voting
 python code/write_defaults.py               # placeholders for any value not computed
 python code/verify_claims.py                # checks each statement about results against results/

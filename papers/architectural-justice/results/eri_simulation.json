@@ -8,11 +8,28 @@
  "in_control_sd_pp": 3.6685553276164695,
  "cusum_k": 1.8342776638082348,
  "cusum_h": 10.373791068560953,
+ "calibration_target_alarm_within_weeks": 0.3296799539643607,
+ "calibration_achieved_alarm_within_weeks": 0.328,
  "gap_after_drift_pp": 7.438266215241232,
  "fixed5_false_alarm_any_no_drift": 1.0,
  "fixed5_alarm_before_drift": 1.0,
  "fixed5_alarm_after_drift": 1.0,
  "cusum_false_alarm_before_drift": 0.208,
  "cusum_detect_share": 0.692,
- "cusum_median_delay_weeks": 5.0
+ "cusum_median_delay_weeks": 5.0,
+ "cusum_under_surveillance_at_change": 396,
+ "cusum_first_alarm_after_change": 268,
+ "cusum_first_alarm_share": 0.6767676767676768,
+ "cusum_first_alarm_median_delay_weeks": 7.0,
+ "cusum_delay_horizon_weeks": 15,
+ "incontrol_runs": 20000,
+ "incontrol_horizon_weeks": 3000,
+ "incontrol_censored": 0,
+ "incontrol_mean_run_length_weeks": 103.86225,
+ "incontrol_median_run_length_weeks": 73.0,
+ "incontrol_run_length_ci": [
+  102.69869874999999,
+  105.30831
+ ],
+ "incontrol_alarm_within_weeks": 0.31125
 }

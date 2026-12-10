@@ -17,6 +17,21 @@ r_g = b_g t_g + (1 - b_g) u_g.
    across halvings). Without randomisation, deterministic cut-offs generally cannot equalise both
    rates at a fixed budget; the result says how close they come.
 
+3. For every rule: target and achieved rejection rate, positive predictive value of a rejection in
+   each group (PPV_g = Pr(Y=1 | R=1, G=g)) and its difference, and a decision loss at the same
+   budget: the misclassification rate Pr(R != Y), with rejection read as a prediction of a bad
+   outcome. At the common budget a single cut-off on the same halves is evaluated alongside the group
+   cut-offs. Ties: R = 1 when the score is at or above the cut-off (scores are continuous, so ties
+   are rare).
+
+4. Tolerance check of the base-rate rule (Algorithm 1). With prespecified illustrative tolerances
+   of 5 points for |PPV_1 - PPV_0| and for max(|t_1 - t_0|, |u_1 - u_0|), each criterion is judged
+   for the baseline and the post-processor: 'pass' if the 95% interval of the difference lies within
+   the tolerance, 'fail' if it lies wholly outside, 'inconclusive' otherwise.
+
+The 20-split ranges in (2) describe variability across random splits; they are not confidence
+intervals. Intervals in (1) and (4) are bootstrap intervals over applicants with decisions fixed.
+
 Usage: python code/eo_rates.py
 Outputs: results/eo_rates.json, paper/eo_rates_results.tex
 """
@@ -34,6 +49,12 @@ def rates(r, y, g):
         out[f"t{k}"] = r[s & (y == 1)].mean(); out[f"u{k}"] = r[s & (y == 0)].mean(); out[f"r{k}"] = r[s].mean()
     out["dt"] = out["t1"] - out["t0"]; out["du"] = out["u1"] - out["u0"]; out["gap"] = out["r1"] - out["r0"]
     out["rej"] = r.mean()
+    for k in (0, 1):
+        s = (g == k) & r
+        out[f"ppv{k}"] = y[s].mean() if s.any() else np.nan
+    out["dppv"] = out["ppv1"] - out["ppv0"]
+    out["err"] = max(abs(out["dt"]), abs(out["du"]))
+    out["loss"] = (r.astype(int) != y).mean()
     return out
 
 
@@ -71,10 +92,41 @@ def budget(p, y, g, r_target, n_split=20, seed=7):
         c0, c1 = budget_rule(p, y, g, r_target, fit)
         ev = ~fit
         r = np.where(g[ev] == 1, p[ev] >= c1, p[ev] >= c0)
-        rows.append(rates(r, y[ev], g[ev]))
+        c = np.quantile(p[fit], 1 - r_target)                       # single cut-off, same budget, same halves
+        rs = p[ev] >= c
+        rows.append({**rates(r, y[ev], g[ev]), **{f"single_{k}": v for k, v in rates(rs, y[ev], g[ev]).items()}})
     B = pd.DataFrame(rows)
+    keys = ("dt", "du", "gap", "rej", "dppv", "loss")
     return {k: dict(median=float(B[k].median()), lo=float(B[k].quantile(0.025)), hi=float(B[k].quantile(0.975)))
-            for k in ("dt", "du", "gap", "rej")}
+            for k in keys + tuple(f"single_{q}" for q in keys)}
+
+
+TOL = 0.05
+
+
+def verdict(lo, hi, tol=TOL):
+    if -tol <= lo and hi <= tol:
+        return "pass"
+    if lo > tol or hi < -tol:
+        return "fail"
+    return "inconclusive"
+
+
+def tolerance(o, y, g, n_boot=1000, seed=11):
+    """Pass/fail/inconclusive for |dPPV| and max(|dt|,|du|) for baseline and post-processor."""
+    out = {}
+    for name, r in (("base", o["r_base"].values.astype(bool)), ("eo", o["r_eo"].values.astype(bool))):
+        rng = np.random.default_rng(seed); B = []
+        for _ in range(n_boot):
+            i = rng.integers(0, len(y), len(y)); B.append(rates(r[i], y[i], g[i]))
+        B = pd.DataFrame(B)
+        dt_lo, dt_hi = B["dt"].quantile([0.025, 0.975]); du_lo, du_hi = B["du"].quantile([0.025, 0.975])
+        pp_lo, pp_hi = B["dppv"].quantile([0.025, 0.975])
+        eo_v = [verdict(dt_lo, dt_hi), verdict(du_lo, du_hi)]
+        eo_verdict = "fail" if "fail" in eo_v else ("pass" if all(v == "pass" for v in eo_v) else "inconclusive")
+        out[name] = dict(pp=verdict(pp_lo, pp_hi), eo=eo_verdict,
+                         dppv=dict(lo=float(pp_lo), hi=float(pp_hi)))
+    return out
 
 
 def latex(res):
@@ -85,8 +137,18 @@ def latex(res):
             for k, kt in (("dt", "Dt"), ("du", "Du")):
                 v = res[name][var][k]; m[f"Er{p}{t}{kt}"] = f"{pc(v['mean'])} [{pc(v['lo'])}, {pc(v['hi'])}]"
         b = res[name]["budget"]
-        for k, kt in (("dt", "Dt"), ("du", "Du"), ("gap", "Gap"), ("rej", "Rej")):
+        for k, kt in (("dt", "Dt"), ("du", "Du"), ("gap", "Gap"), ("rej", "Rej"), ("dppv", "Dppv"), ("loss", "Loss"),
+                      ("single_dt", "SDt"), ("single_du", "SDu"), ("single_gap", "SGap"), ("single_rej", "SRej"),
+                      ("single_dppv", "SDppv"), ("single_loss", "SLoss")):
             m[f"Eb{p}{kt}"] = f"{pc(b[k]['median'])} [{pc(b[k]['lo'])}, {pc(b[k]['hi'])}]"
+        m[f"Eb{p}Target"] = pc(res[name]["budget_target"])
+        for var, t in (("base", "Base"), ("eo", "EO")):
+            v = res[name][var]
+            for k, kt in (("dppv", "Dppv"), ("rej", "Rej"), ("loss", "Loss"), ("gap", "Gap")):
+                m[f"Er{p}{t}{kt}"] = f"{pc(v[k]['mean'])} [{pc(v[k]['lo'])}, {pc(v[k]['hi'])}]" if k in ("dppv", "gap") else pc(v[k]["mean"])
+            tv = res[name]["tolerance"][var]
+            m[f"Tv{p}{t}PP"] = tv["pp"]; m[f"Tv{p}{t}EO"] = tv["eo"]
+        m[f"Tv{p}Rule"] = res[name]["rule"]; m[f"Tv{p}BaseGap"] = pc(res[name]["base_rate_gap"])
     return "% Written by code/eo_rates.py -- do not edit by hand.\n" + \
         "".join(f"\\renewcommand{{\\{k}}}{{{v}}}\n" for k, v in m.items())
 
@@ -100,8 +162,13 @@ if __name__ == "__main__":
         res[name] = {"base": boot(o["r_base"].values.astype(bool), y, g),
                      "eo": boot(o["r_eo"].values.astype(bool), y, g),
                      "budget": budget(o["p_base"].values, y, g, meta["bad_rate"]),
-                     "budget_target": meta["bad_rate"]}
-        print(name, {v: {k: round(res[name][v][k]["mean"], 4) for k in ("dt", "du", "gap", "rej")} for v in ("base", "eo")},
-              {k: round(res[name]["budget"][k]["median"], 4) for k in ("dt", "du", "gap", "rej")}, flush=True)
+                     "budget_target": meta["bad_rate"],
+                     "tolerance": tolerance(o, y, g)}
+        bgap = abs(y[g == 1].mean() - y[g == 0].mean())
+        res[name]["base_rate_gap"] = float(bgap)
+        res[name]["rule"] = "Predictive Parity" if bgap > 0.05 else "Equalized Odds"
+        print(name, res[name]["rule"], res[name]["tolerance"],
+              {v: {k: round(res[name][v][k]["mean"], 4) for k in ("dt", "du", "gap", "rej", "dppv", "loss")} for v in ("base", "eo")},
+              {k: round(res[name]["budget"][k]["median"], 4) for k in res[name]["budget"]}, flush=True)
     json.dump(res, open(os.path.join(ROOT, "results", "eo_rates.json"), "w"), indent=1)
     open(os.path.join(ROOT, "paper", "eo_rates_results.tex"), "w").write(latex(res))
