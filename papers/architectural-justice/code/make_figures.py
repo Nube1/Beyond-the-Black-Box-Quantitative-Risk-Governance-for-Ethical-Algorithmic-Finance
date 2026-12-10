@@ -1,0 +1,265 @@
+"""make_figures.py -- draws Figures 1, 3, 4 and 5 of the paper from the audit outputs in results/.
+Run after code/run_audits.py.  Figure 2 is drawn by code/proofs_verification.py (see paper/).
+
+  fig1_double_discrimination.png  Brazil: footprint by sex, default by footprint, rejection by model
+  fig3_eri_dashboard.png          Brazil: fixed-threshold ERI-1 against a CUSUM, simulated deployment
+  fig4_cross_country.png          four countries: Stage 1, rejection gaps, accuracy cost
+  fig5_density_default.png        four countries: default rate by data-density quintile
+Also writes results/eri_simulation.json and paper/eri_results.tex (numbers quoted in Section 6.5).
+"""
+import json, os, sys
+import numpy as np, pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RES = os.path.join(ROOT, "results"); OUT = os.path.join(ROOT, "paper", "figures", "paper1")
+os.makedirs(OUT, exist_ok=True)
+
+plt.rcParams.update({"font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8, "xtick.labelsize": 7,
+                     "ytick.labelsize": 7, "legend.fontsize": 7, "axes.spines.top": False,
+                     "axes.spines.right": False, "legend.frameon": False, "savefig.dpi": 400,
+                     "savefig.bbox": "tight", "axes.titlelocation": "left"})
+
+DATASETS = [("brazil", "Brazil", "women"), ("taiwan", "Taiwan", "women"),
+            ("german", "Germany", "under 25"), ("usa", "United States", "under 30")]
+VARIANTS = [("base", "Baseline"), ("dropgroup", "Group attribute removed"),
+            ("noprot", "All protected removed"), ("qrgf", "QRGF (+ AD-3)"), ("eo", "Equalized Odds")]
+VCOL = {"base": "#4d4d4d", "dropgroup": "#d17a00", "noprot": "#e8b04a", "qrgf": "#1f5fa8", "eo": "#8a8a8a"}
+GCOL = {1: "#c2410c", 0: "#1f5fa8"}
+
+
+def letter(ax, s):
+    ax.text(-0.16, 1.04, s, transform=ax.transAxes, fontsize=10, fontweight="bold", va="bottom")
+
+
+def load(name):
+    return json.load(open(os.path.join(RES, f"{name}_results.json"))), pd.read_csv(os.path.join(RES, f"{name}_oof.csv.gz"))
+
+
+# ------------------------------------------------------------------ Figure 1: Brazil
+def fig1():
+    o, df = load("brazil")
+    # Methods:
+    # 1. Data: 49,935 historically approved PAKDD 2010 Brazilian card customers with known sex (women = group); the labelled data contain no rejected applicants.
+    # 2. Panel a: share of each sex holding 0-8 of eight formal-footprint records.
+    # 3. Panel b: realised bad rate by number of records, with Wilson 95% intervals; counts under 300 omitted.
+    # 4. Panel c: rejection rate of women and men at a 26% overall rejection rate for each model
+    #    (seed-averaged out-of-fold decisions), beside each sex's realised bad rate.
+    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.5), gridspec_kw=dict(wspace=0.75, width_ratios=[1, 1, 1.05]))
+    ax = axs[0]; ks = np.arange(0, 9)
+    for gv, lab, off in ((0, "Men", -0.2), (1, "Women", 0.2)):
+        sh = [(df.d[df.g == gv] == k).mean() for k in ks]
+        ax.bar(ks + off, sh, width=0.4, color=GCOL[gv], label=lab)
+    ax.set_xlabel("Formal-footprint records held (of 8)"); ax.set_ylabel("Share of customers")
+    ax.set_title("Women hold fewer records"); ax.legend(loc="upper right"); ax.set_xticks(ks)
+    ax = axs[1]
+    t = df.groupby("d").y.agg(["mean", "size"]); t = t[t["size"] >= 300]
+    z = 1.96; n = t["size"]; p = t["mean"]
+    c = (p + z * z / (2 * n)) / (1 + z * z / n); h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    ax.errorbar(t.index, 100 * p, yerr=100 * h, fmt="o-", color="0.25", ms=3, lw=1, capsize=2)
+    ax.axhline(100 * df.y.mean(), color="0.6", lw=0.8, ls="--", label="All customers")
+    ax.legend(loc="upper right")
+    ax.set_xlabel("Formal-footprint records held (of 8)"); ax.set_ylabel("Bad rate (%)")
+    ax.set_title("Very thin files default more"); ax.set_xticks(t.index)
+    ax = axs[2]
+    rows = [("Bad rate", df.y)] + [(lab, df[f"r_{k}"]) for k, lab in VARIANTS if k in ("base", "dropgroup", "noprot", "qrgf")]
+    labels = ["Bad rate", "Baseline", "No sex", "No protected", "QRGF"]
+    ys = np.arange(len(rows))[::-1]
+    for yv, (lab, v) in zip(ys, rows):
+        w, m = 100 * v[df.g == 1].mean(), 100 * v[df.g == 0].mean()
+        ax.plot([m, w], [yv, yv], color="0.75", lw=1.5, zorder=1)
+        ax.scatter([m], [yv], color=GCOL[0], s=18, zorder=2); ax.scatter([w], [yv], color=GCOL[1], s=18, zorder=2)
+    ax.set_yticks(ys); ax.set_yticklabels(labels); ax.set_xlabel("Rate (%)")
+    ax.set_title("Without sex, women rejected more")
+    ax.scatter([], [], color=GCOL[1], s=18, label="Women"); ax.scatter([], [], color=GCOL[0], s=18, label="Men")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.margins(x=0.08, y=0.08)
+    for a, s in zip(axs, "abc"):
+        letter(a, s)
+    fig.savefig(os.path.join(OUT, "fig1_double_discrimination.png")); plt.close(fig)
+
+
+# ------------------------------------------------------------------ Figure 3: ERI monitoring
+def eri_sim(df, weeks=40, batch=600, drift_week=25, thin_share=0.5, reps=500, seed=7):
+    """Weekly batches resampled from Brazilian applicants scored by the sex-blind model.
+    From drift_week, half of each batch's women are drawn from women with <=2 records."""
+    rng = np.random.default_rng(seed)
+    r = df["r_dropgroup"].values.astype(float); g = df.g.values; d = df.d.values
+    W = np.where(g == 1)[0]; M = np.where(g == 0)[0]; Wthin = W[d[W] <= 2]
+    pw = len(W) / len(g)
+
+    def gaps(drift, n_rep):
+        out = np.zeros((n_rep, weeks))
+        for i in range(n_rep):
+            for t in range(weeks):
+                nw = rng.binomial(batch, pw); nm = batch - nw
+                if drift and t >= drift_week:
+                    k = int(thin_share * nw)
+                    wi = np.concatenate([rng.choice(Wthin, k), rng.choice(W, nw - k)])
+                else:
+                    wi = rng.choice(W, nw)
+                out[i, t] = 100 * (r[wi].mean() - r[rng.choice(M, nm)].mean())
+        return out
+    base = gaps(False, reps); drift = gaps(True, reps)
+    mu0, sd0 = base.mean(), base.std()
+    k = 0.5 * sd0
+
+    def cusum(x):
+        s = np.zeros_like(x)
+        for t in range(x.shape[1]):
+            s[:, t] = np.maximum(0, (s[:, t - 1] if t else 0) + (x[:, t] - mu0) - k)
+        return s
+    # h chosen so that, with no drift, about 1 run in 2.5 (40 weeks / ARL 100) raises a false alarm
+    cb = cusum(base); hs = np.linspace(0.5 * sd0, 15 * sd0, 300)
+    fa = np.array([(cb >= h).any(1).mean() for h in hs])
+    target = 1 - np.exp(-weeks / 100)
+    h = hs[np.argmin(np.abs(fa - target))]
+    cd = cusum(drift)
+    first = lambda s, th: np.array([np.argmax(row >= th) if (row >= th).any() else np.nan for row in s])
+    fixed_fa_base = (base >= 5).any(1).mean()
+    fixed_pre = (drift[:, :drift_week] >= 5).any(1).mean()
+    fixed_post = (drift[:, drift_week:] >= 5).any(1).mean()
+    cus_pre = (cd[:, :drift_week] >= h).any(1).mean()
+    det = first(cd[:, drift_week:], h)
+    res = dict(batch=batch, weeks=weeks, drift_week=drift_week, thin_share=thin_share, reps=reps,
+               in_control_mean_gap_pp=float(mu0), in_control_sd_pp=float(sd0), cusum_k=float(k), cusum_h=float(h),
+               gap_after_drift_pp=float(drift[:, drift_week:].mean()),
+               fixed5_false_alarm_any_no_drift=float(fixed_fa_base), fixed5_alarm_before_drift=float(fixed_pre),
+               fixed5_alarm_after_drift=float(fixed_post), cusum_false_alarm_before_drift=float(cus_pre),
+               cusum_detect_share=float(np.isfinite(det).mean()), cusum_median_delay_weeks=float(np.nanmedian(det)))
+    return res, base, drift, cd, h
+
+
+def fig3():
+    _, df = load("brazil")
+    res, base, drift, cd, h = eri_sim(df)
+    json.dump(res, open(os.path.join(RES, "eri_simulation.json"), "w"), indent=1)
+    m = {"EriBatch": str(res["batch"]), "EriReps": str(res["reps"]), "EriMu": f"{res['in_control_mean_gap_pp']:.1f}",
+         "EriSd": f"{res['in_control_sd_pp']:.1f}", "EriAfter": f"{res['gap_after_drift_pp']:.1f}",
+         "EriFixedFA": f"{100 * res['fixed5_false_alarm_any_no_drift']:.0f}",
+         "EriFixedPost": f"{100 * res['fixed5_alarm_after_drift']:.0f}",
+         "EriCusumFA": f"{100 * res['cusum_false_alarm_before_drift']:.0f}",
+         "EriCusumDet": f"{100 * res['cusum_detect_share']:.0f}", "EriDelay": f"{res['cusum_median_delay_weeks']:.0f}"}
+    open(os.path.join(ROOT, "paper", "eri_results.tex"), "w").write(
+        "% Written by code/make_figures.py\n" + "".join(f"\\renewcommand{{\\{k}}}{{{v}}}\n" for k, v in m.items())
+        + "\\renewcommand{\\EriComputed}{1}\n")
+    # Methods:
+    # 1. Applicants: 49,935 Brazilian card applicants with the sex-blind model's out-of-fold decisions (26% rejected).
+    # 2. Each simulated week resamples 600 applicants; from week 25 half of each batch's women are drawn from women with at most two records.
+    # 3. ERI-1 is the women-minus-men rejection gap per week; 500 simulated deployments with and without drift.
+    # 4. Panel a: one deployment with drift (the first with no CUSUM alarm before it), fixed 5-point threshold; panel b: one-sided CUSUM of the same series, decision interval h set for an average run length of 100 weeks without drift.
+    # 5. Panel c: share of deployments with an alarm before and after the drift for each rule.
+    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.4), gridspec_kw=dict(wspace=0.6, width_ratios=[1.2, 1.2, 1]))
+    t = np.arange(res["weeks"]); dw = res["drift_week"]
+    ok = [j for j in range(len(cd)) if cd[j, :dw].max() < h and cd[j, dw:].max() >= h]
+    i = ok[0] if ok else 0                                   # a run with no alarm before the drift
+    ax = axs[0]
+    ax.axvspan(res["drift_week"] - 0.5, res["weeks"] - 0.5, color="#f6e7d0", lw=0)
+    ax.plot(t, drift[i], color="0.2", lw=1, marker="o", ms=2)
+    ax.axhline(5, color="#b91c1c", lw=0.9, ls="--", label="Fixed 5 pp threshold")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    ax.set_xlabel("Week"); ax.set_ylabel("Rejection gap, women − men (pp)"); ax.set_title("Fixed threshold fires constantly")
+    ax.text(res["drift_week"] + 0.5, ax.get_ylim()[0] + 0.3, "drift", fontsize=7, color="#9a5b00")
+    ax = axs[1]
+    ax.axvspan(res["drift_week"] - 0.5, res["weeks"] - 0.5, color="#f6e7d0", lw=0)
+    ax.plot(t, cd[i], color="#1f5fa8", lw=1.2)
+    ax.axhline(h, color="#b91c1c", lw=0.9, ls="--", label="Decision interval h")
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22))
+    ax.set_xlabel("Week"); ax.set_ylabel("CUSUM statistic (pp)"); ax.set_title("CUSUM flags the drift")
+    ax = axs[2]
+    labs = ["Before drift", "After drift"]
+    fx = [res["fixed5_alarm_before_drift"], res["fixed5_alarm_after_drift"]]
+    cu = [res["cusum_false_alarm_before_drift"], res["cusum_detect_share"]]
+    x = np.arange(2)
+    ax.bar(x - 0.18, 100 * np.array(fx), 0.36, color="#e0a3a3", label="Fixed 5 pp")
+    ax.bar(x + 0.18, 100 * np.array(cu), 0.36, color="#1f5fa8", label="CUSUM")
+    ax.set_xticks(x); ax.set_xticklabels(labs); ax.set_ylabel("Deployments with an alarm (%)")
+    ax.set_title("Alarms in 500 runs"); ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.set_ylim(0, 105)
+    for a, s in zip(axs, "abc"):
+        letter(a, s)
+    fig.savefig(os.path.join(OUT, "fig3_eri_dashboard.png")); plt.close(fig)
+
+
+# ------------------------------------------------------------------ Figure 4: four countries
+def fig4():
+    R = {n: json.load(open(os.path.join(RES, f"{n}_results.json"))) for n, _, _ in DATASETS}
+    # Methods:
+    # 1. Four public credit datasets of historically approved customers, audited with one protocol (code/audit_core.py): 5-fold CV over 10 seeds (5 for the US), seed-averaged out-of-fold predictions, simulated rejection share equal to each dataset's bad rate.
+    # 2. Panel a: protected group minus the rest in the realised bad rate (percentage points), with 95% normal-approximation intervals.
+    # 3. Panel b: protected group minus the rest in the footprint measure, in standard deviations of that dataset's measure (scales differ by dataset).
+    # 4. Panel c: simulated rejection gap (group minus rest) for each model, with 95% bootstrap intervals over customers, predictions held fixed.
+    # 5. Panel d: change in AUC against the baseline, with 95% bootstrap intervals.
+    fig, axs = plt.subplots(1, 4, figsize=(7.2, 2.9), gridspec_kw=dict(wspace=0.5, width_ratios=[0.8, 0.7, 1.3, 1.0]))
+    ys = np.arange(len(DATASETS))[::-1]
+    names = [f"{c}\n({g})" for _, c, g in DATASETS]
+    ax = axs[0]
+    for yv, (n, _, _) in zip(ys, DATASETS):
+        dg = R[n]["default_gap_pp"]
+        ax.errorbar(dg["mean"], yv, xerr=[[dg["mean"] - dg["lo"]], [dg["hi"] - dg["mean"]]], fmt="o",
+                    color="0.25", ms=3.5, capsize=2, lw=1)
+    ax.axvline(0, color="0.7", lw=0.8)
+    ax.set_yticks(ys); ax.set_yticklabels(names); ax.set_xlabel("Bad rate,\ngroup − rest (pp)")
+    ax.set_title("Risk"); ax.set_ylim(-0.6, len(DATASETS) - 0.4); ax.margins(x=0.08)
+    ax = axs[1]
+    for yv, (n, _, _) in zip(ys, DATASETS):
+        ax.plot(R[n]["density"]["diff_std"], yv, "s", color="#c2410c", ms=4)
+    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
+    ax.set_xlabel("Footprint,\ngroup − rest (SD)"); ax.set_title("File thickness")
+    ax.set_ylim(-0.6, len(DATASETS) - 0.4); ax.set_xlim(-1.0, 0.35)
+    ax = axs[2]
+    offs = np.linspace(-0.3, 0.3, len(VARIANTS))
+    for j, (k, lab) in enumerate(VARIANTS):
+        for yv, (n, _, _) in zip(ys, DATASETS):
+            key = f"gap_{k}_pp"
+            if key not in R[n]:
+                continue
+            e = R[n][key]
+            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]], fmt="o",
+                        color=VCOL[k], ms=3, capsize=1.5, lw=0.9, label=lab if yv == ys[0] else None)
+    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
+    ax.set_xlabel("Simulated rejection gap,\ngroup − rest (pp)"); ax.set_title("Rejection gaps by model")
+    ax.legend(loc="upper left", bbox_to_anchor=(-1.35, -0.32), ncol=3); ax.set_ylim(-0.6, len(DATASETS) - 0.4)
+    ax = axs[3]
+    vs = [v for v in VARIANTS if v[0] in ("dropgroup", "noprot", "qrgf")]
+    offs = np.linspace(-0.2, 0.2, len(vs))
+    for j, (k, lab) in enumerate(vs):
+        for yv, (n, _, _) in zip(ys, DATASETS):
+            key = f"aucdiff_{k}"
+            if key not in R[n]:
+                continue
+            e = R[n][key]
+            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]], fmt="o",
+                        color=VCOL[k], ms=3, capsize=1.5, lw=0.9)
+    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
+    ax.set_xlabel("AUC change\nvs baseline"); ax.set_title("Accuracy cost"); ax.set_ylim(-0.6, len(DATASETS) - 0.4)
+    for a, l in zip(axs, "abcd"):
+        letter(a, l)
+    fig.savefig(os.path.join(OUT, "fig4_cross_country.png")); plt.close(fig)
+    return fig
+
+
+# ------------------------------------------------------------------ Figure 5: default by density
+def fig5():
+    # Methods:
+    # 1. For each dataset, applicants are split into five groups by data density (percentile ranks; ties share a group).
+    # 2. The realised bad rate of each group is divided by the dataset's overall bad rate.
+    # 3. Values above 1 mean that group defaults more than average.
+    fig, ax = plt.subplots(figsize=(4.3, 2.5))
+    cols = {"brazil": "#c2410c", "taiwan": "#1f5fa8", "german": "#6b7280", "usa": "#15803d"}
+    for n, c, g in DATASETS:
+        o = load(n)[0]; q = o["default_by_density_quintile"]; br = o["meta"]["bad_rate"]
+        ks = sorted(int(k) for k in q)
+        ax.plot(ks, [q[str(k)] / br for k in ks], "o-", color=cols[n], ms=3, lw=1.2, label=c)
+    ax.axhline(1, color="0.7", lw=0.8)
+    ax.set_xlabel("Data-density quintile (1 = thinnest)"); ax.set_ylabel("Bad rate / overall bad rate")
+    ax.set_title("Thin files are riskier only in some markets"); ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1)); ax.set_xticks(range(1, 6))
+    fig.savefig(os.path.join(OUT, "fig5_density_default.png")); plt.close(fig)
+
+
+if __name__ == "__main__":
+    only = sys.argv[1:]
+    for f in (fig1, fig3, fig4, fig5):
+        if only and f.__name__ not in only:
+            continue
+        f(); print("drew", f.__name__, flush=True)

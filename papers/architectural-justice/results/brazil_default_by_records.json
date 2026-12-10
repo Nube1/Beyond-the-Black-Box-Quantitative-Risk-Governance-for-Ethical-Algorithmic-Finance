@@ -1,0 +1,14 @@
+{
+ "overall": 0.2606989085811555,
+ "one_rate": 0.32453371592539454,
+ "one_lo": 0.3091894368338397,
+ "one_hi": 0.3402644105406012,
+ "rest_min": 0.24751491053677932,
+ "rest_max": 0.26485013623978204,
+ "rest_d": [
+  2,
+  6
+ ],
+ "only_one_above": true,
+ "monotone_decreasing": false
+}

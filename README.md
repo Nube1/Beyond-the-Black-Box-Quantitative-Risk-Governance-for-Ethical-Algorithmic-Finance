@@ -86,3 +86,7 @@ If you use this framework or code in your research, please cite:
 Distributed under the **MIT License**. See `LICENSE` for more information.
 
 **Contact:** [Ronald Mahomane) 
+
+## Research papers
+
+[Architectural Justice — model, audit code, data instructions, aggregate results and figures](papers/architectural-justice/README.md)

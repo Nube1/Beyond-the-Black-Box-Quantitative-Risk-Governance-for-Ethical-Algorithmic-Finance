@@ -1,0 +1,95 @@
+{
+ "B1": {
+  "params": {
+   "rho": 0.05,
+   "alpha": 0.06,
+   "b": 0.2,
+   "sigma": 0.02,
+   "a0": 0.1,
+   "beta0": 0.9,
+   "a1": 0.05,
+   "beta1": 0.5,
+   "T": 1000,
+   "N": 100000
+  },
+  "cond_ii_group0": false,
+  "cond_ii_group1": true,
+  "m0_sim": 0.9972588110073076,
+  "share0_above_095": 0.99536,
+  "m1_sim": 0.6413783133111931,
+  "m1_star": 0.6499999999999999,
+  "gap_sim": 0.3558804976961145
+ },
+ "B2": {
+  "delta_star": 0.19999999999999993,
+  "by_b": {
+   "0.1": {
+    "m0": 0.5007378630159743,
+    "m1": 0.30040306388267624,
+    "gap": 0.2003347991332981,
+    "m0_star": 0.5,
+    "m1_star": 0.3
+   },
+   "0.2": {
+    "m0": 0.6497244695337099,
+    "m1": 0.4500311095740911,
+    "gap": 0.1996933599596188,
+    "m0_star": 0.65,
+    "m1_star": 0.45
+   },
+   "0.3": {
+    "m0": 0.7996701151269879,
+    "m1": 0.6004607752804817,
+    "gap": 0.19920933984650624,
+    "m0_star": 0.7999999999999999,
+    "m1_star": 0.6
+   }
+  }
+ },
+ "B3": {
+  "params": {
+   "rho": 0.3,
+   "tau": 0.5,
+   "sigma": 0.05,
+   "pi0": 0.3,
+   "N": 20000,
+   "T": 20000
+  },
+  "by_b": {
+   "0.1": {
+    "p_bar": 0.008197535924596145,
+    "bound_1_over_pbar": 121.98787650317804,
+    "mean_hit": 19998.0685,
+    "censored_share": 0.9998
+   },
+   "0.2": {
+    "p_bar": 0.03593031911292584,
+    "bound_1_over_pbar": 27.83164816480165,
+    "mean_hit": 18380.35645,
+    "censored_share": 0.8436
+   },
+   "0.3": {
+    "p_bar": 0.11506967022170833,
+    "bound_1_over_pbar": 8.6903872938305,
+    "mean_hit": 605.7929,
+    "censored_share": 0.0
+   },
+   "0.4": {
+    "p_bar": 0.27425311775007366,
+    "bound_1_over_pbar": 3.6462666612647157,
+    "mean_hit": 28.72865,
+    "censored_share": 0.0
+   }
+  }
+ },
+ "checks": {
+  "B1 group 0 near the upper boundary": true,
+  "B1 group 1 mean is interior": true,
+  "B1 group 1 mean within 0.03 of m*_1": true,
+  "B1 a gap remains": true,
+  "B2 gap within 0.01 of Delta* for every b": true,
+  "B2 levels rise with b": true,
+  "B3 mean first-passage time >= 1/p_bar": true,
+  "B3 mean first-passage time (censored at T: a lower bound) falls as b rises": true
+ }
+}

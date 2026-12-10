@@ -1,0 +1,7 @@
+data/
+.venv/
+__pycache__/
+*.csv
+*.csv.gz
+paper/*.tex
+results/claims_check.md

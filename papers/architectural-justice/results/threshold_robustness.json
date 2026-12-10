@@ -1,0 +1,482 @@
+[
+ {
+  "dataset": "brazil",
+  "variant": "base",
+  "reject_rate": 0.1,
+  "gap_pp": -2.608251167296638,
+  "lo": -3.1716242904417626,
+  "hi": -2.012452180910063
+ },
+ {
+  "dataset": "brazil",
+  "variant": "base",
+  "reject_rate": 0.2,
+  "gap_pp": -4.940119173666574,
+  "lo": -5.621785435091419,
+  "hi": -4.150544438205576
+ },
+ {
+  "dataset": "brazil",
+  "variant": "base",
+  "reject_rate": 0.3,
+  "gap_pp": -6.616272383667631,
+  "lo": -7.351941577643143,
+  "hi": -5.766515220127546
+ },
+ {
+  "dataset": "brazil",
+  "variant": "base",
+  "reject_rate": 0.4,
+  "gap_pp": -8.439723322421793,
+  "lo": -9.4012216924693,
+  "hi": -7.462745427643062
+ },
+ {
+  "dataset": "brazil",
+  "variant": "dropgroup",
+  "reject_rate": 0.1,
+  "gap_pp": 2.9419684875088588,
+  "lo": 2.460788757900574,
+  "hi": 3.482715049540595
+ },
+ {
+  "dataset": "brazil",
+  "variant": "dropgroup",
+  "reject_rate": 0.2,
+  "gap_pp": 4.770646817794649,
+  "lo": 4.03920945183625,
+  "hi": 5.445225431221523
+ },
+ {
+  "dataset": "brazil",
+  "variant": "dropgroup",
+  "reject_rate": 0.3,
+  "gap_pp": 5.501001061174904,
+  "lo": 4.715983239546151,
+  "hi": 6.366562195379732
+ },
+ {
+  "dataset": "brazil",
+  "variant": "dropgroup",
+  "reject_rate": 0.4,
+  "gap_pp": 4.931645555872971,
+  "lo": 4.186613185872067,
+  "hi": 5.890297432717247
+ },
+ {
+  "dataset": "brazil",
+  "variant": "noprot",
+  "reject_rate": 0.1,
+  "gap_pp": 1.4845062270103169,
+  "lo": 1.0040820199685583,
+  "hi": 2.075458510627309
+ },
+ {
+  "dataset": "brazil",
+  "variant": "noprot",
+  "reject_rate": 0.2,
+  "gap_pp": 2.2794031864773716,
+  "lo": 1.5389888675617738,
+  "hi": 2.990591000189254
+ },
+ {
+  "dataset": "brazil",
+  "variant": "noprot",
+  "reject_rate": 0.3,
+  "gap_pp": 2.628444629145804,
+  "lo": 1.7933194943915058,
+  "hi": 3.463889289798982
+ },
+ {
+  "dataset": "brazil",
+  "variant": "noprot",
+  "reject_rate": 0.4,
+  "gap_pp": 1.8472486790039655,
+  "lo": 0.950138937919123,
+  "hi": 2.8003949148673635
+ },
+ {
+  "dataset": "brazil",
+  "variant": "qrgf",
+  "reject_rate": 0.1,
+  "gap_pp": 1.4336645202487397,
+  "lo": 0.95862537884405,
+  "hi": 1.9911468783588901
+ },
+ {
+  "dataset": "brazil",
+  "variant": "qrgf",
+  "reject_rate": 0.2,
+  "gap_pp": 2.270929568683777,
+  "lo": 1.5797089727904492,
+  "hi": 3.027229061961269
+ },
+ {
+  "dataset": "brazil",
+  "variant": "qrgf",
+  "reject_rate": 0.3,
+  "gap_pp": 2.764022513843339,
+  "lo": 1.9910494743522609,
+  "hi": 3.6451771310851218
+ },
+ {
+  "dataset": "brazil",
+  "variant": "qrgf",
+  "reject_rate": 0.4,
+  "gap_pp": 2.1014572128118525,
+  "lo": 1.2025819753501483,
+  "hi": 3.0095453892532436
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "base",
+  "reject_rate": 0.1,
+  "gap_pp": -2.232073855394756,
+  "lo": -2.925284653417475,
+  "hi": -1.569029026846219
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "base",
+  "reject_rate": 0.2,
+  "gap_pp": -5.46732697164109,
+  "lo": -6.431609295243215,
+  "hi": -4.590541728234959
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "base",
+  "reject_rate": 0.3,
+  "gap_pp": -6.515091977419401,
+  "lo": -7.554461163182821,
+  "hi": -5.405457621089063
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "base",
+  "reject_rate": 0.4,
+  "gap_pp": -7.548923937908109,
+  "lo": -8.792916733925175,
+  "hi": -6.453950213571248
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "dropgroup",
+  "reject_rate": 0.1,
+  "gap_pp": -1.688685089100153,
+  "lo": -2.3954638235748558,
+  "hi": -1.0081316933332014
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "dropgroup",
+  "reject_rate": 0.2,
+  "gap_pp": -4.157620714418197,
+  "lo": -5.087979603419095,
+  "hi": -3.181411727179653
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "dropgroup",
+  "reject_rate": 0.3,
+  "gap_pp": -4.397269093399409,
+  "lo": -5.367880468208903,
+  "hi": -3.3539324123429948
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "dropgroup",
+  "reject_rate": 0.4,
+  "gap_pp": -4.03779652492759,
+  "lo": -5.2079404772345415,
+  "hi": -2.9757697811729313
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "noprot",
+  "reject_rate": 0.1,
+  "gap_pp": -1.6608189985209423,
+  "lo": -2.3783370685033614,
+  "hi": -0.9484794915189703
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "noprot",
+  "reject_rate": 0.2,
+  "gap_pp": -3.9625580803637233,
+  "lo": -4.901832950058706,
+  "hi": -3.04688022567677
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "noprot",
+  "reject_rate": 0.3,
+  "gap_pp": -4.230072549924141,
+  "lo": -5.214781829974856,
+  "hi": -3.182969683671002
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "noprot",
+  "reject_rate": 0.4,
+  "gap_pp": -3.8705999814523273,
+  "lo": -5.123068652122477,
+  "hi": -2.906038785223409
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "qrgf",
+  "reject_rate": 0.1,
+  "gap_pp": -1.8837477231546247,
+  "lo": -2.602601103944037,
+  "hi": -1.2439470649234654
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "qrgf",
+  "reject_rate": 0.2,
+  "gap_pp": -3.4052362687795155,
+  "lo": -4.264220307430179,
+  "hi": -2.550662444766401
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "qrgf",
+  "reject_rate": 0.3,
+  "gap_pp": -4.870992633245985,
+  "lo": -5.852169173089746,
+  "hi": -3.8998302435144647
+ },
+ {
+  "dataset": "taiwan",
+  "variant": "qrgf",
+  "reject_rate": 0.4,
+  "gap_pp": -5.709761959680215,
+  "lo": -6.744650379739124,
+  "hi": -4.625722830226496
+ },
+ {
+  "dataset": "german",
+  "variant": "base",
+  "reject_rate": 0.1,
+  "gap_pp": 7.965362502858857,
+  "lo": 0.807598039215687,
+  "hi": 13.713822200819166
+ },
+ {
+  "dataset": "german",
+  "variant": "base",
+  "reject_rate": 0.2,
+  "gap_pp": 15.142075252959412,
+  "lo": 7.319526731208587,
+  "hi": 23.688992731048806
+ },
+ {
+  "dataset": "german",
+  "variant": "base",
+  "reject_rate": 0.3,
+  "gap_pp": 22.318788003059964,
+  "lo": 14.584058217783669,
+  "hi": 31.404644080700418
+ },
+ {
+  "dataset": "german",
+  "variant": "base",
+  "reject_rate": 0.4,
+  "gap_pp": 24.763602236610698,
+  "lo": 16.70163992241227,
+  "hi": 34.04625497385042
+ },
+ {
+  "dataset": "german",
+  "variant": "dropgroup",
+  "reject_rate": 0.1,
+  "gap_pp": 4.810763491825644,
+  "lo": -1.3053171705691848,
+  "hi": 10.719928902553209
+ },
+ {
+  "dataset": "german",
+  "variant": "dropgroup",
+  "reject_rate": 0.2,
+  "gap_pp": 11.198826489167898,
+  "lo": 2.818317537636392,
+  "hi": 19.084969662461383
+ },
+ {
+  "dataset": "german",
+  "variant": "dropgroup",
+  "reject_rate": 0.3,
+  "gap_pp": 12.066341217202027,
+  "lo": 4.326230843954001,
+  "hi": 21.34181927066495
+ },
+ {
+  "dataset": "german",
+  "variant": "dropgroup",
+  "reject_rate": 0.4,
+  "gap_pp": 18.45440421454428,
+  "lo": 10.625455839820528,
+  "hi": 26.812892353910584
+ },
+ {
+  "dataset": "german",
+  "variant": "noprot",
+  "reject_rate": 0.1,
+  "gap_pp": 4.0221137390673425,
+  "lo": -1.7327580619024465,
+  "hi": 10.187216301030073
+ },
+ {
+  "dataset": "german",
+  "variant": "noprot",
+  "reject_rate": 0.2,
+  "gap_pp": 8.832877230892988,
+  "lo": 2.2534125137433563,
+  "hi": 17.796156308480246
+ },
+ {
+  "dataset": "german",
+  "variant": "noprot",
+  "reject_rate": 0.3,
+  "gap_pp": 11.277691464443723,
+  "lo": 2.107693677887718,
+  "hi": 19.676967525216206
+ },
+ {
+  "dataset": "german",
+  "variant": "noprot",
+  "reject_rate": 0.4,
+  "gap_pp": 18.45440421454428,
+  "lo": 9.21000409535986,
+  "hi": 25.452611794014313
+ },
+ {
+  "dataset": "german",
+  "variant": "qrgf",
+  "reject_rate": 0.1,
+  "gap_pp": 4.0221137390673425,
+  "lo": -1.7260828588733304,
+  "hi": 10.351277346065595
+ },
+ {
+  "dataset": "german",
+  "variant": "qrgf",
+  "reject_rate": 0.2,
+  "gap_pp": 8.832877230892988,
+  "lo": 1.4822332742799245,
+  "hi": 17.361969195124143
+ },
+ {
+  "dataset": "german",
+  "variant": "qrgf",
+  "reject_rate": 0.3,
+  "gap_pp": 12.854990969960333,
+  "lo": 4.044447125974492,
+  "hi": 21.690485708729707
+ },
+ {
+  "dataset": "german",
+  "variant": "qrgf",
+  "reject_rate": 0.4,
+  "gap_pp": 19.243053967302576,
+  "lo": 10.432688990055125,
+  "hi": 27.178608404680638
+ },
+ {
+  "dataset": "usa",
+  "variant": "base",
+  "reject_rate": 0.1,
+  "gap_pp": 10.757176055055243,
+  "lo": 9.913773258978516,
+  "hi": 11.68111557587814
+ },
+ {
+  "dataset": "usa",
+  "variant": "base",
+  "reject_rate": 0.2,
+  "gap_pp": 23.55015807195057,
+  "lo": 22.48836977648535,
+  "hi": 24.494079710810624
+ },
+ {
+  "dataset": "usa",
+  "variant": "base",
+  "reject_rate": 0.3,
+  "gap_pp": 27.98308483726591,
+  "lo": 27.006256862943243,
+  "hi": 29.009276194648745
+ },
+ {
+  "dataset": "usa",
+  "variant": "base",
+  "reject_rate": 0.4,
+  "gap_pp": 28.16370684205135,
+  "lo": 27.19134373227149,
+  "hi": 29.14433325732294
+ },
+ {
+  "dataset": "usa",
+  "variant": "noprot",
+  "reject_rate": 0.1,
+  "gap_pp": 8.564769634612073,
+  "lo": 7.78857526169871,
+  "hi": 9.467021400177847
+ },
+ {
+  "dataset": "usa",
+  "variant": "noprot",
+  "reject_rate": 0.2,
+  "gap_pp": 15.720135141796398,
+  "lo": 14.735592033379277,
+  "hi": 16.80670632264272
+ },
+ {
+  "dataset": "usa",
+  "variant": "noprot",
+  "reject_rate": 0.3,
+  "gap_pp": 21.225172739086684,
+  "lo": 20.16527822371519,
+  "hi": 22.243020506661363
+ },
+ {
+  "dataset": "usa",
+  "variant": "noprot",
+  "reject_rate": 0.4,
+  "gap_pp": 20.67097720734997,
+  "lo": 19.694433468493507,
+  "hi": 21.665950071688506
+ },
+ {
+  "dataset": "usa",
+  "variant": "qrgf",
+  "reject_rate": 0.1,
+  "gap_pp": 8.396122986885675,
+  "lo": 7.595578577545717,
+  "hi": 9.277072313147148
+ },
+ {
+  "dataset": "usa",
+  "variant": "qrgf",
+  "reject_rate": 0.2,
+  "gap_pp": 15.563534683193314,
+  "lo": 14.461079916259896,
+  "hi": 16.543400447432216
+ },
+ {
+  "dataset": "usa",
+  "variant": "qrgf",
+  "reject_rate": 0.3,
+  "gap_pp": 19.50256769445277,
+  "lo": 18.434848488336186,
+  "hi": 20.591550110643336
+ },
+ {
+  "dataset": "usa",
+  "variant": "qrgf",
+  "reject_rate": 0.4,
+  "gap_pp": 20.20117583154073,
+  "lo": 19.218206979111773,
+  "hi": 21.23632662455981
+ }
+]

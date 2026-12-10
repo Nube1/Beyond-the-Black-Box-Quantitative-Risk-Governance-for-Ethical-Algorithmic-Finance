@@ -1,0 +1,18 @@
+{
+ "batch": 600,
+ "weeks": 40,
+ "drift_week": 25,
+ "thin_share": 0.5,
+ "reps": 500,
+ "in_control_mean_gap_pp": 5.504175048146651,
+ "in_control_sd_pp": 3.6685553276164695,
+ "cusum_k": 1.8342776638082348,
+ "cusum_h": 10.373791068560953,
+ "gap_after_drift_pp": 7.438266215241232,
+ "fixed5_false_alarm_any_no_drift": 1.0,
+ "fixed5_alarm_before_drift": 1.0,
+ "fixed5_alarm_after_drift": 1.0,
+ "cusum_false_alarm_before_drift": 0.208,
+ "cusum_detect_share": 0.692,
+ "cusum_median_delay_weeks": 5.0
+}
