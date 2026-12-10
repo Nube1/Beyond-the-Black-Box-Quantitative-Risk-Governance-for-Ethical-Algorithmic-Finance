@@ -1,6 +1,6 @@
 # Beyond the Black Box
 
-Research software for *Beyond the Black Box: A Quantitative Risk Governance Framework for Ethical Algorithmic Finance in Emerging Markets*, by Ronald Mahomane and Johnny Mahlangu.
+Research software for the chapter *Beyond the Black Box: A Quantitative Risk Governance Framework for Ethical Algorithmic Finance in Emerging Markets*, by Ronald Mahomane, Johnny Mahlangu, Farai Manwa and Samuel Nuugulu. The chapter is chapter 6 of *Sustainable Digital Futures: Transforming Business Through Ethics and Innovation*, edited by Anuj Kumar, Sonal Trivedi, Miguel Sahagun and Ahmed A. Elngar (CRC Press, forthcoming 2027; ISBN 978-1-041-32903-9).
 
 The chapter explores how lenders can evaluate credit decisions when applicants have different financial records. Its companion notebook uses synthetic data to examine file sparsity, explanation stability, fairness criteria, feature manipulation and monitoring. The related *Architectural Justice* study provides a dynamic model and retrospective audits of four public credit datasets.
 
