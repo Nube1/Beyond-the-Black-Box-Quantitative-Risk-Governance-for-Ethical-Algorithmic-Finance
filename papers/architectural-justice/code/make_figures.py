@@ -12,26 +12,20 @@ import numpy as np, pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import matplotlib.ticker
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "results"); OUT = os.path.join(ROOT, "paper", "figures", "paper1")
 os.makedirs(OUT, exist_ok=True)
 
-plt.rcParams.update({"font.size": 8, "axes.titlesize": 9, "axes.labelsize": 8, "xtick.labelsize": 7,
-                     "ytick.labelsize": 7, "legend.fontsize": 7, "axes.spines.top": False,
-                     "axes.spines.right": False, "legend.frameon": False, "savefig.dpi": 400,
-                     "savefig.bbox": "tight", "axes.titlelocation": "left"})
+import figstyle as fs
+fs.apply()
 
 DATASETS = [("brazil", "Brazil", "women"), ("taiwan", "Taiwan", "women"),
             ("german", "Germany", "under 25"), ("usa", "United States", "under 30")]
 VARIANTS = [("base", "Baseline"), ("dropgroup", "Group attribute removed"),
             ("noprot", "All protected removed"), ("qrgf", "QRGF (+ AD-3)"), ("eo", "Equalized Odds")]
-VCOL = {"base": "#4d4d4d", "dropgroup": "#d17a00", "noprot": "#e8b04a", "qrgf": "#1f5fa8", "eo": "#8a8a8a"}
-GCOL = {1: "#c2410c", 0: "#1f5fa8"}
-
-
-def letter(ax, s):
-    ax.text(-0.16, 1.04, s, transform=ax.transAxes, fontsize=10, fontweight="bold", va="bottom")
 
 
 def load(name):
@@ -47,36 +41,42 @@ def fig1():
     # 3. Panel b: realised bad rate by number of records, with Wilson 95% intervals; counts under 300 omitted.
     # 4. Panel c: rejection rate of women and men at a 26% overall rejection rate for each model
     #    (seed-averaged out-of-fold decisions), beside each sex's realised bad rate.
-    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.5), gridspec_kw=dict(wspace=0.75, width_ratios=[1, 1, 1.05]))
+    fig, axs = plt.subplots(1, 3, figsize=(fs.FULL_W, 2.45), gridspec_kw=dict(wspace=0.7, width_ratios=[1, 1, 1.05]))
     ax = axs[0]; ks = np.arange(0, 9)
-    for gv, lab, off in ((0, "Men", -0.2), (1, "Women", 0.2)):
-        sh = [(df.d[df.g == gv] == k).mean() for k in ks]
-        ax.bar(ks + off, sh, width=0.4, color=GCOL[gv], label=lab)
-    ax.set_xlabel("Formal-footprint records held (of 8)"); ax.set_ylabel("Share of customers")
-    ax.set_title("Women hold fewer records"); ax.legend(loc="upper right"); ax.set_xticks(ks)
+    for gv, off in ((0, -0.2), (1, 0.2)):
+        st = fs.GROUP[gv]
+        sh = [100 * (df.d[df.g == gv] == k).mean() for k in ks]
+        ax.bar(ks + off, sh, width=0.4, color=st["color"] if gv == 1 else "white", edgecolor=st["color"],
+               hatch=st["hatch"], lw=0.8, label=st["label"])
+    ax.set_xlabel("Formal records held (of 8)"); ax.set_ylabel("Customers (%)")
+    fs.title(ax, "a", "Women hold fewer records"); ax.set_ylim(0, 52); ax.legend(loc="upper right", handlelength=1.4); ax.set_xticks(ks)
     ax = axs[1]
     t = df.groupby("d").y.agg(["mean", "size"]); t = t[t["size"] >= 300]
     z = 1.96; n = t["size"]; p = t["mean"]
     c = (p + z * z / (2 * n)) / (1 + z * z / n); h = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
-    ax.errorbar(t.index, 100 * p, yerr=100 * h, fmt="o-", color="0.25", ms=3, lw=1, capsize=2)
-    ax.axhline(100 * df.y.mean(), color="0.6", lw=0.8, ls="--", label="All customers")
-    ax.legend(loc="upper right")
-    ax.set_xlabel("Formal-footprint records held (of 8)"); ax.set_ylabel("Bad rate (%)")
-    ax.set_title("Very thin files default more"); ax.set_xticks(t.index)
+    lo, hi = c - h, c + h                                   # Wilson interval; the point is the observed rate
+    ax.errorbar(t.index, 100 * p, yerr=[100 * (p - lo), 100 * (hi - p)], fmt="o-", color=fs.BLACK, mfc="white", ms=4, lw=1.1, capsize=2, elinewidth=0.9)
+    ax.axhline(100 * df.y.mean(), color=fs.GREY, lw=0.9, ls="--", label="All customers")
+    ax.set_ylim(21.5, 36.8); ax.legend(loc="upper right", handlelength=1.6)
+    ax.set_xlabel("Formal records held (of 8)"); ax.set_ylabel("Bad rate (%)")
+    fs.title(ax, "b", "Thinnest files default more"); ax.set_xticks(t.index); ax.set_xlim(t.index.min() - 0.4, t.index.max() + 0.4)
     ax = axs[2]
-    rows = [("Bad rate", df.y)] + [(lab, df[f"r_{k}"]) for k, lab in VARIANTS if k in ("base", "dropgroup", "noprot", "qrgf")]
-    labels = ["Bad rate", "Baseline", "No sex", "No protected", "QRGF"]
+    rows = [("Bad rate\n(observed)", df.y)] + [(lab, df[f"r_{k}"]) for k, lab in
+            (("base", "Baseline"), ("dropgroup", "Sex\nremoved"), ("noprot", "Protected\nremoved"), ("qrgf", "QRGF"))]
     ys = np.arange(len(rows))[::-1]
     for yv, (lab, v) in zip(ys, rows):
         w, m = 100 * v[df.g == 1].mean(), 100 * v[df.g == 0].mean()
-        ax.plot([m, w], [yv, yv], color="0.75", lw=1.5, zorder=1)
-        ax.scatter([m], [yv], color=GCOL[0], s=18, zorder=2); ax.scatter([w], [yv], color=GCOL[1], s=18, zorder=2)
-    ax.set_yticks(ys); ax.set_yticklabels(labels); ax.set_xlabel("Rate (%)")
-    ax.set_title("Without sex, women rejected more")
-    ax.scatter([], [], color=GCOL[1], s=18, label="Women"); ax.scatter([], [], color=GCOL[0], s=18, label="Men")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.margins(x=0.08, y=0.08)
-    for a, s in zip(axs, "abc"):
-        letter(a, s)
+        ax.plot([m, w], [yv, yv], color=fs.LIGHT, lw=2, zorder=1, solid_capstyle="butt")
+        for gv, x in ((0, m), (1, w)):
+            st = fs.GROUP[gv]
+            ax.plot([x], [yv], st["marker"], color=st["color"], mfc=st["mfc"], mew=1.2, ms=5.5, zorder=2)
+    ax.axhline(ys[0] - 0.5, color=fs.GREY, lw=0.6, ls=":")
+    ax.set_yticks(ys); ax.set_yticklabels([r[0] for r in rows]); ax.set_xlabel("Rate (%)")
+    fs.title(ax, "c", "Without sex, women rejected more")
+    for gv in (1, 0):
+        st = fs.GROUP[gv]
+        ax.plot([], [], st["marker"], color=st["color"], mfc=st["mfc"], mew=1.2, ms=5.5, ls="none", label=st["label"])
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.25), ncol=2, handlelength=1); ax.margins(x=0.1, y=0.08)
     fig.savefig(os.path.join(OUT, "fig1_double_discrimination.png")); plt.close(fig)
 
 
@@ -207,36 +207,36 @@ def fig3():
     # 3. ERI-1 is the women-minus-men rejection gap per week; 500 simulated deployments with and without drift.
     # 4. Panel a: one deployment with drift (the first with no CUSUM alarm before it), fixed 5-point threshold; panel b: one-sided CUSUM of the same series, decision interval h calibrated so that 33% of 40-week deployments without drift raise a false alarm.
     # 5. Panel c: share of deployments with an alarm before the drift (all 500) and, for the CUSUM, the share of deployments still under surveillance at the drift whose first alarm came after it (fixed threshold: any alarm after the drift).
-    fig, axs = plt.subplots(1, 3, figsize=(7.2, 2.4), gridspec_kw=dict(wspace=0.6, width_ratios=[1.2, 1.2, 1]))
+    fig, axs = plt.subplots(1, 3, figsize=(fs.FULL_W, 2.35), gridspec_kw=dict(wspace=0.75, width_ratios=[1.2, 1.2, 1]))
     t = np.arange(res["weeks"]); dw = res["drift_week"]
     ok = [j for j in range(len(cd)) if cd[j, :dw].max() < h and cd[j, dw:].max() >= h]
     i = ok[0] if ok else 0                                   # a run with no alarm before the drift
+    for ax in axs[:2]:
+        ax.axvspan(dw - 0.5, res["weeks"] - 0.5, color="#ebebeb", lw=0, zorder=0)
     ax = axs[0]
-    ax.axvspan(res["drift_week"] - 0.5, res["weeks"] - 0.5, color="#f6e7d0", lw=0)
-    ax.plot(t, drift[i], color="0.2", lw=1, marker="o", ms=2)
-    ax.axhline(5, color="#b91c1c", lw=0.9, ls="--", label="Fixed 5 pp threshold")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22))
-    ax.set_xlabel("Week"); ax.set_ylabel("Rejection gap, women − men (pp)"); ax.set_title("Fixed threshold fires constantly")
-    ax.text(res["drift_week"] + 0.5, ax.get_ylim()[0] + 0.3, "drift", fontsize=7, color="#9a5b00")
+    ax.plot(t, drift[i], color=fs.BLACK, lw=0.9, marker="o", ms=2.2)
+    ax.axhline(5, color=fs.ALARM, lw=1.0, ls="--")
+    ax.text(1.02, 5, "5 pp", transform=ax.get_yaxis_transform(), fontsize=7.5, color=fs.ALARM, va="center", ha="left")
+    ax.set_xlabel("Week"); ax.set_ylabel("Rejection gap,\nwomen − men (pp)"); fs.title(ax, "a", "Fixed threshold: always on")
+    ax.text(dw + 0.6, ax.get_ylim()[1] * 0.97, "drift", fontsize=7.5, color="0.3", va="top")
     ax = axs[1]
-    ax.axvspan(res["drift_week"] - 0.5, res["weeks"] - 0.5, color="#f6e7d0", lw=0)
-    ax.plot(t, cd[i], color="#1f5fa8", lw=1.2)
-    ax.axhline(h, color="#b91c1c", lw=0.9, ls="--", label="Decision interval h")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22))
-    ax.set_xlabel("Week"); ax.set_ylabel("CUSUM statistic (pp)"); ax.set_title("CUSUM flags the drift")
+    ax.plot(t, cd[i], color=fs.BLUE, lw=1.3)
+    ax.axhline(h, color=fs.ALARM, lw=1.0, ls="--")
+    ax.text(1.02, h, "$h$", transform=ax.get_yaxis_transform(), fontsize=7.5, color=fs.ALARM, va="center", ha="left")
+    ax.set_ylim(top=h * 1.25)
+    ax.set_xlabel("Week"); ax.set_ylabel("CUSUM statistic (pp)"); fs.title(ax, "b", "CUSUM: flags the drift")
+    ax.text(dw + 0.6, h * 1.22, "drift", fontsize=7.5, color="0.3", va="top")
     ax = axs[2]
-    labs = ["Before drift", "After drift*"]
     fx = [res["fixed5_alarm_before_drift"], res["fixed5_alarm_after_drift"]]
     cu = [res["cusum_false_alarm_before_drift"], res["cusum_first_alarm_share"]]
     x = np.arange(2)
-    ax.bar(x - 0.18, 100 * np.array(fx), 0.36, color="#e0a3a3", label="Fixed 5 pp")
-    ax.bar(x + 0.18, 100 * np.array(cu), 0.36, color="#1f5fa8", label="CUSUM")
-    ax.set_xticks(x); ax.set_xticklabels(labs); ax.set_ylabel("Deployments with an alarm (%)")
-    ax.set_title("Alarms in 500 runs")
-    ax.text(0, -0.42, "*CUSUM: first alarm, among runs\nwith no alarm before the drift", transform=ax.transAxes, fontsize=6, va="top", color="0.35")
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.22), ncol=2); ax.set_ylim(0, 105)
-    for a, s in zip(axs, "abc"):
-        letter(a, s)
+    ax.bar(x - 0.19, 100 * np.array(fx), 0.36, color="white", edgecolor=fs.ALARM, hatch="////", lw=0.8, label="Fixed 5 pp")
+    ax.bar(x + 0.19, 100 * np.array(cu), 0.36, color=fs.BLUE, edgecolor=fs.BLUE, lw=0.8, label="CUSUM")
+    ax.set_xticks(x); ax.set_xticklabels(["Before\ndrift", "After\ndrift*"]); ax.set_ylabel("Deployments with an alarm (%)")
+    fs.title(ax, "c", "Alarms in 500 runs"); ax.set_ylim(0, 118)
+    ax.legend(loc="upper left", ncol=2, handlelength=1.2, columnspacing=0.8, bbox_to_anchor=(-0.02, 1.02))
+    ax.text(0, -0.36, "*CUSUM: first alarm among runs\nwith none before the drift", transform=ax.transAxes,
+            fontsize=7, va="top", color="0.25")
     fig.savefig(os.path.join(OUT, "fig3_eri_dashboard.png")); plt.close(fig)
 
 
@@ -249,51 +249,60 @@ def fig4():
     # 3. Panel b: protected group minus the rest in the footprint measure, in standard deviations of that dataset's measure (scales differ by dataset).
     # 4. Panel c: simulated rejection gap (group minus rest) for each model, with 95% bootstrap intervals over customers, predictions held fixed.
     # 5. Panel d: change in AUC against the baseline, with 95% bootstrap intervals.
-    fig, axs = plt.subplots(1, 4, figsize=(7.2, 2.9), gridspec_kw=dict(wspace=0.5, width_ratios=[0.8, 0.7, 1.3, 1.0]))
-    ys = np.arange(len(DATASETS))[::-1]
+    fig, axs = plt.subplots(1, 4, figsize=(fs.FULL_W, 3.1), gridspec_kw=dict(wspace=0.28, width_ratios=[0.8, 0.65, 1.35, 1.0]))
+    ys = np.arange(len(DATASETS))[::-1] * 1.0
     names = [f"{c}\n({g})" for _, c, g in DATASETS]
+    ebkw = dict(capsize=1.8, lw=0.9, elinewidth=0.9, ms=4.2, mew=1.0)
+
+    def frame(ax, title, xlabel, labels=False):
+
+        ax.axvline(0, color=fs.GREY, lw=0.7, zorder=0)
+        for yv in ys[:-1]:
+            ax.axhline(yv - 0.5, color=fs.LIGHT, lw=0.6, zorder=0)
+        ax.set_yticks(ys); ax.set_yticklabels(names if labels else [])
+        ax.tick_params(axis="y", length=0)
+        ax.set_ylim(-0.55, ys.max() + 0.55); fs.title(ax, "abcd"[list(axs).index(ax)], title); ax.set_xlabel(xlabel)
+        ax.spines["left"].set_visible(False)
+
     ax = axs[0]
     for yv, (n, _, _) in zip(ys, DATASETS):
         dg = R[n]["default_gap_pp"]
         ax.errorbar(dg["mean"], yv, xerr=[[dg["mean"] - dg["lo"]], [dg["hi"] - dg["mean"]]], fmt="o",
-                    color="0.25", ms=3.5, capsize=2, lw=1)
-    ax.axvline(0, color="0.7", lw=0.8)
-    ax.set_yticks(ys); ax.set_yticklabels(names); ax.set_xlabel("Bad rate,\ngroup − rest (pp)")
-    ax.set_title("Risk"); ax.set_ylim(-0.6, len(DATASETS) - 0.4); ax.margins(x=0.08)
+                    color=fs.BLACK, mfc=fs.BLACK, **ebkw)
+    frame(ax, "Bad rate", "Group − rest (pp)", labels=True); ax.margins(x=0.1)
     ax = axs[1]
     for yv, (n, _, _) in zip(ys, DATASETS):
-        ax.plot(R[n]["density"]["diff_std"], yv, "s", color="#c2410c", ms=4)
-    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
-    ax.set_xlabel("Footprint,\ngroup − rest (SD)"); ax.set_title("File thickness")
-    ax.set_ylim(-0.6, len(DATASETS) - 0.4); ax.set_xlim(-1.0, 0.35)
+        ax.plot(R[n]["density"]["diff_std"], yv, "s", color=fs.BLACK, mfc="white", ms=4.5, mew=1.0)
+    frame(ax, "Footprint", "Group − rest (SD)"); ax.set_xlim(-1.0, 0.35)
     ax = axs[2]
-    offs = np.linspace(-0.3, 0.3, len(VARIANTS))
-    for j, (k, lab) in enumerate(VARIANTS):
+    offs = np.linspace(0.32, -0.32, len(VARIANTS))
+    for j, (k, _) in enumerate(VARIANTS):
+        st = fs.VARIANT[k]
         for yv, (n, _, _) in zip(ys, DATASETS):
             key = f"gap_{k}_pp"
             if key not in R[n]:
                 continue
             e = R[n][key]
-            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]], fmt="o",
-                        color=VCOL[k], ms=3, capsize=1.5, lw=0.9, label=lab if yv == ys[0] else None)
-    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
-    ax.set_xlabel("Simulated rejection gap,\ngroup − rest (pp)"); ax.set_title("Rejection gaps by model")
-    ax.legend(loc="upper left", bbox_to_anchor=(-1.35, -0.32), ncol=3); ax.set_ylim(-0.6, len(DATASETS) - 0.4)
+            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]],
+                        fmt=st["marker"], color=st["color"], mfc=st["color"] if k in ("base", "qrgf") else "white",
+                        label=st["label"] if yv == ys[0] else None, **ebkw)
+    frame(ax, "Rejection gap", "Group − rest (pp)")
     ax = axs[3]
     vs = [v for v in VARIANTS if v[0] in ("dropgroup", "noprot", "qrgf")]
-    offs = np.linspace(-0.2, 0.2, len(vs))
-    for j, (k, lab) in enumerate(vs):
+    offs = np.linspace(0.22, -0.22, len(vs))
+    for j, (k, _) in enumerate(vs):
+        st = fs.VARIANT[k]
         for yv, (n, _, _) in zip(ys, DATASETS):
             key = f"aucdiff_{k}"
             if key not in R[n]:
                 continue
             e = R[n][key]
-            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]], fmt="o",
-                        color=VCOL[k], ms=3, capsize=1.5, lw=0.9)
-    ax.axvline(0, color="0.7", lw=0.8); ax.set_yticks(ys); ax.set_yticklabels([])
-    ax.set_xlabel("AUC change\nvs baseline"); ax.set_title("Accuracy cost"); ax.set_ylim(-0.6, len(DATASETS) - 0.4)
-    for a, l in zip(axs, "abcd"):
-        letter(a, l)
+            ax.errorbar(e["mean"], yv + offs[j], xerr=[[e["mean"] - e["lo"]], [e["hi"] - e["mean"]]],
+                        fmt=st["marker"], color=st["color"], mfc=st["color"] if k == "qrgf" else "white", **ebkw)
+    frame(ax, "Accuracy cost", "AUC change vs baseline")
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(3))
+    h, l = axs[2].get_legend_handles_labels()
+    fig.legend(h, l, loc="upper center", bbox_to_anchor=(0.5, 0.0), ncol=3, columnspacing=1.4, handletextpad=0.4)
     fig.savefig(os.path.join(OUT, "fig4_cross_country.png")); plt.close(fig)
     return fig
 
@@ -304,15 +313,17 @@ def fig5():
     # 1. For each dataset, applicants are split into five groups by data density (percentile ranks; ties share a group).
     # 2. The realised bad rate of each group is divided by the dataset's overall bad rate.
     # 3. Values above 1 mean that group defaults more than average.
-    fig, ax = plt.subplots(figsize=(4.3, 2.5))
-    cols = {"brazil": "#c2410c", "taiwan": "#1f5fa8", "german": "#6b7280", "usa": "#15803d"}
+    fig, ax = plt.subplots(figsize=(fs.COL_W, 2.4))
     for n, c, g in DATASETS:
+        st = fs.DATASET[n]
         o = load(n)[0]; q = o["default_by_density_quintile"]; br = o["meta"]["bad_rate"]
         ks = sorted(int(k) for k in q)
-        ax.plot(ks, [q[str(k)] / br for k in ks], "o-", color=cols[n], ms=3, lw=1.2, label=c)
-    ax.axhline(1, color="0.7", lw=0.8)
+        v = [q[str(k)] / br for k in ks]
+        ax.plot(ks, v, color=st["color"], ls=st["ls"], marker=st["marker"], ms=4, mfc="white", mew=1.0, lw=1.2, label=c)
+    ax.axhline(1, color=fs.GREY, lw=0.7, zorder=0)
     ax.set_xlabel("Data-density quintile (1 = thinnest)"); ax.set_ylabel("Bad rate / overall bad rate")
-    ax.set_title("Thin files are riskier only in some markets"); ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1)); ax.set_xticks(range(1, 6))
+    ax.set_title("Thin files are riskier in some markets only"); ax.set_xticks(range(1, 6)); ax.set_xlim(0.8, 5.2)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.45, -0.25), ncol=2, handlelength=2.6, columnspacing=1.2)
     fig.savefig(os.path.join(OUT, "fig5_density_default.png")); plt.close(fig)
 
 
